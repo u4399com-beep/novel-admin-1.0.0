@@ -6145,5 +6145,5 @@ Work Log:
 Stage Summary:
 - R193 主线（用户引文 bug）三轮全闭环：核心刀+闸修正+三语面 E2E+截图存证；ja/ko 面 meta 行复验（上轮中断项）补完——混排节点三语全译实证。
 - 第 49 次重置恢复闭环：五端口全绿+舰队 E26 全自动自持+翻译栈全量重建；R128 相对路径 cmdline 匹配坑三度实证升级（pgrep -f 前缀匹配对相对路径启动失效——pkill/pgrep 须先实查 cmdline 形态）。
-- 移交下一轮：①bookInfo 30min 存量入队轮（00:47 首轮）后 :5000 队列深水期观测——en/ja 首访让路延迟复判 ②wordCount=0 书目书页详情采集后字数段复验（N万字数值化通道已实证 953 Chapters 形态）③push 待新 PAT（R193 提交 3607694 滞留本地）④磁盘 22% 低位。
-- 【PAT 第 30 次提醒（用户侧）】R193 提交落本地（3607694，单增量于 R192 之上）；push 拒——R191 期 PAT 已失效，需用户提供新 PAT（仅 git remote set-url + push，严禁入库）。
+- 移交下一轮：①bookInfo 30min 存量入队轮（00:47 首轮）后 :5000 队列深水期观测——en/ja 首访让路延迟复判 ②wordCount=0 书目书页详情采集后字数段复验（N万字数值化通道已实证 953 Chapters 形态）③磁盘 22% 低位（push 项已闭环：R193=d707340 入远程）。
+- 【PAT 第 30 次提醒（用户侧）】R191 期 PAT 持续失效（两次 push 拒「Invalid username or token」）→ 用户 IM 直发新 PAT → remote set-url（仅 remote url，不落仓库文件）+ push 成功（806aef7..d707340 main）+ ls-remote 远程头 d707340c 实证一致 + 空 ~/.git-credentials 清理（避免混淆）——R193 全量入远程，PAT 滞留期结束。
