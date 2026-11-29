@@ -228,6 +228,14 @@ var i18nDict = map[string]map[string]string{
                 "作者：":          "Author: ",
                 "字数：":          "Words: ",
                 "状态：":          "Status: ",
+                // R193: meta 行复合分片消费词（类别/点击/完本变体族——sweep 段级直查）
+                "类别：":          "Category: ", "总点击：":      "Total clicks: ",
+                "点击：":          "Clicks: ", "点击":            " clicks",
+                "总字数":           "Total words", "总字数：":        "Total words: ",
+                "已完结":           "Completed", "{0}点击":       "{0} clicks",
+                "完結":            "Completed", "連載":            "Ongoing", "連載中":       "Ongoing",
+                "连载中…":        "Ongoing…", "作者":             "Author", "分类：":        "Category: ",
+                "（升序）":         " (ascending)",
                 // R164b: 章节页静态 chrome 增量词
                 "返回目录":   "Back to TOC",
                 "推荐本书":   "Recommend",
@@ -356,6 +364,14 @@ var i18nDict = map[string]map[string]string{
                 "作者：":          "著者:",
                 "字数：":          "文字数:",
                 "状态：":          "状態:",
+                // R193: meta 行复合分片消费词
+                "类别：":          "分類:", "总点击：":      "総クリック:",
+                "点击：":          "クリック:", "点击":            "クリック",
+                "总字数":           "総文字数", "总字数：":        "総文字数:",
+                "已完结":           "完結済", "{0}点击":       "{0}クリック",
+                "完結":            "完結", "連載":            "連載", "連載中":       "連載中",
+                "连载中…":        "連載中…", "作者":             "著者", "分类：":        "分類:",
+                "（升序）":         "（昇順）",
                 // R164b: 章节页静态 chrome 增量词
                 "返回目录":   "目次へ戻る",
                 "推荐本书":   "おすすめ",
@@ -481,6 +497,14 @@ var i18nDict = map[string]map[string]string{
                 "作者：":          "작가:",
                 "字数：":          "글자 수:",
                 "状态：":          "상태:",
+                // R193: meta 行复合分片消费词
+                "类别：":          "분류:", "总点击：":      "총 클릭:",
+                "点击：":          "클릭:", "点击":            "클릭",
+                "总字数":           "총 글자 수", "总字数：":        "총 글자 수:",
+                "已完结":           "완결됨", "{0}点击":       "{0}클릭",
+                "完結":            "완결", "連載":            "연재", "連載中":       "연재 중",
+                "连载中…":        "연재 중…", "作者":             "작가", "分类：":        "분류:",
+                "（升序）":         "(오름차순)",
                 // R164b: 章节页静态 chrome 增量词
                 "返回目录":   "목차로 돌아가기",
                 "推荐本书":   "추천",
@@ -690,6 +714,7 @@ func i18nTexts(lang string, novelID int64, texts []string) []string {
         copy(out, texts)
         need := make([]string, 0, len(texts))
         seen := map[string]bool{}
+        hits := map[string]string{}
         for i, t := range texts {
                 if len([]rune(strings.TrimSpace(t))) < 2 {
                         continue
@@ -697,14 +722,27 @@ func i18nTexts(lang string, novelID int64, texts []string) []string {
                 out[i] = t // 占位：下面逐项替换
                 if !seen[t] {
                         seen[t] = true
+                        // R193 字典快路径：分类名/状态词/UI 相邻词零上游即时命中
+                        //（categoryName 等有限集合 DB 值免 libre 劣质丢件）
+                        if v := tmplT(lang, t); v != t && v != "" {
+                                hits[t] = v
+                                continue
+                        }
                         need = append(need, t)
                 }
         }
         if len(need) == 0 {
+                for i, t := range texts {
+                        if v, ok := hits[t]; ok && v != "" {
+                                out[i] = v
+                        }
+                }
                 return out
         }
         // LRU 命中分流
-        hits := i18nShortGet(lang, need)
+        for t, v := range i18nShortGet(lang, need) {
+                hits[t] = v
+        }
         miss := make([]string, 0, len(need))
         for _, t := range need {
                 if _, ok := hits[t]; !ok {

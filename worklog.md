@@ -4283,7 +4283,7 @@ Work Log:
 - 【④交付】commit b684469 推送 GitHub（含 R102 的 2 个 UUID 提交先一步推送 4da82d6）
 
 Stage Summary:
-- 101kks 从「每书 6 章」修复为「660 章全量」：chapterListApi 获得	html 片段+URL 正则 bookId+url 占位符三能力，目录接口获 JA3 伪装传输（CF 系站点通用收益）
+- 101kks 从「每书 6 章」修复为「660 章全量」：chapterListApi 获得        html 片段+URL 正则 bookId+url 占位符三能力，目录接口获 JA3 伪装传输（CF 系站点通用收益）
 - 章节写入事务化：WAL 提交减半 + 中断中间态消除，与 R100 三层提效叠加
 - ddyueshu 首页规则修复，13 站首页「最近更新」语义统一完成（其余站经 R96-R101 历次校准或为最近更新页入口）
 - 用户服务器升级：git pull + 重启即生效；101kks/ddyueshu 存量书重发书页任务即自动补全章节
@@ -6106,3 +6106,44 @@ Stage Summary:
 - 清杀手机制四条实证+SOP 固化（子 shell 包裹）——「每轮开局灾情恢复」的减损路径；R192 僵死判死+flock -w+cron watchdog 三刀构成守护体系 2.0。
 - 移交下一轮：①**轮末幸存验证**（本轮子 shell 包裹拉起的树活不过活过轮末——下轮开局首查，若灭则 cron 轮内拉起+轮内保持的补强方案）②舰队长跑持续观测（#17 365,854 章最大目标）③libreFails 恢复后回落观测 ④sto55 被动追踪 ⑤磁盘 56% 缓升监控（cron 85% 应急钩已挂）。
 - 【PAT 第 28 次提醒（用户侧）】R192 提交即 push（R191 期 PAT 已落地可用）。
+
+---
+Task ID: R193
+Agent: Z.ai Code (main)
+Task: 用户指令「玄幻奇幻 · 楚柳公子 · 连载 · 99.4万字 这些都没进行翻译就直接渲染展示了」——书籍页 meta 行混合节点翻译缺口根治；轮内遇第 47 次重置（主体时段），cron 窗口遇第 48 次重置（收尾时段）。
+
+Work Log:
+- 【用户引文定位（开局实证）】默认站点 trxsw 主题（SiteSetting.activeTheme 实查）book.html:9 与引文逐字对应：`{{.Novel.categoryName}} · {{.Novel.author}} · 完本/连载 · wcFmt`——分类/作者/状态/字数四类 DB 派生值插值进同一文本节点。
+- 【根因三层定性】①整行喂 libre 劣质丢件（实测 zh→en「玄幻奇幻 · 楚柳公子 · 连载 · 99.4万字」→「Master Chu Liu, 994,000 words」，分类状态双丢）——整行补译/整行缓存通道结构不可用；②数据面 i18nNovelMaps 字段面仅 title/description/lastChapterTitle，author/categoryName 未入管线（R192 期部分调用点已加但未重编译）；③R190 防回炉闸节点级误伤：混排节点译出个别段（分类）后含假名/谚文 → 整节点被跳过 → 状态/字数段永久滞留（en 无此判定故 en 面先收敛，ja/ko 永不收敛）。
+- 【R193 核心刀：sweep 复合节点分片解析（webi18n_sweep.go）】含「·」节点按分隔符令牌化（glue 原样保留重建）→ 段级解析链 i18nDict 直查 → i18nNumFmt 数值格式化 → 短文本 LRU → 批量缓存 → syncfill/异步预热（段粒度，整行永不吃上游/整行缓存——历史劣质产物不回吃）；部分解析即部分替换、幂等收敛；复合节点不入整行 miss。i18nNumFmt：N万字/N万/N字/N章/N点击/共N章（空格归一化）→ wcFmtL/Tf 零上游即时命中（99.4万字→en 283k/ja 28.3万字/ko 21.9만 자）。
+- 【配套四刀】i18nTexts 字典快路径（tmplT 命中免上游——categoryName 等有限集合 DB 值即时化）；i18nNovelMaps 全调用点补 author/categoryName（chapter/search/pseo/list 四处补齐+R192 期已加处核验）；i18nDict 增量词 ×3 语种（类别：/总点击：/点击/总字数/已完结/完結/連載/連載中/连载中…/作者/分类：/（升序）/{0}点击）；R190 闸修正——含·混排节点降级段级防回炉（i18nLooksTargetLang per part），纯目标语种节点（无·）维持节点级跳过（译后标题幂等保护）。
+- 【第 47 次重置恢复（主体时段）】backend/:3031/:5000 全灭+lt-venv/四模型全灭 → ensure-services+子 shell 包裹拉起、venv 阿里镜像 libretranslate==1.9.6 重建、四模型 4 路并行直链 4min 收齐 + install_from_path 装、:5000 语对面四对齐；translate-service 平台裸启实例 llmCalls 燃烧（153+，429 风暴挂起实测 100s 无响应）——**新发现「陈旧源码裸启」形态**：boot 16:26:43 加载的 index.ts 为文件层恢复前旧世代（R191 默认 OFF 未生效），杀裸启换 run.sh bundle 正规实例后 llmCalls=0、0.9s 响应。
+- 【en 面全链 E2E（R193b）】meta 行「Fantasy · Ding Mok · Ongoing · 283k」四段全译（字典/缓存/字典/数值四通道各归其位）；<title>「Mercy City (Ding Mok) - Latest Chapters - Qingyue Literature」；agent-browser 截图：分类/作者/状态/字数/总点击/简介/章题/UI 全英收敛；console/errors 零输出、移动 390 视口 NO-OVERFLOW、footer 贴底；首页 Editor's Pick 作者列全英（数据面 author 生效实证）。
+- 【第 48 次重置（cron 巡检窗口）】:5000 venv+模型+minisbd 全灭 → venv/四模型重建复演 + **minisbd onnx 手动预置新坑固化**（句界模型首用下载 filelock 挂死 500——models.py MODELS 名 en/zh-hans/zh-hant/ja/ko.onnx，GitHub MiniSBD releases 直链手动 4 路预置 ~/.cache/minisbd 后翻译链秒通）；backend **旧 inode 幽灵二度实证**（ensure-services 启动瞬间抓到重置替换前旧世代 inode：md5 bdaa0052≠现盘 96967d78——R150 世代行为：无 T/Tf funcmap「function Tf not defined」解析失败 175B 错误页 + 无 R162+ 加列迁移 urlStyle/geoLang/langMode 列缺失）→ 两段式换血 R193d（全新构建与 17:25 产物字节一致 20,605,318B）后首页 83KB 全渲染+迁移补齐。
+- 【R193d ja/ko 闸修复 E2E】ko 面实证：「도시 로맨스 · 文字画家 · 연재 · 21.9만 자」——연재（字典命中）+21.9만 자（数值 ko 形态化）在含谚文混排节点上解析成功（R193b 前此节点被节点级闸整体跳过永不收敛）；en/ja 首访撞舰队 transbulk 队列拥塞窗（:5000 单模型锁 RSS 694MB 深队列，首访补译让路延迟 90-150s）——为 R190 已知结构性失衡非回归，队列消化后自然收敛（ko 面秒级收敛实证管线正确性）。
+- 【git 基线】48 次重置 .git 回退 R150 + fetch 超时坑（origin/main 引用停 R150，ls-remote 实证远程头 806aef7=R192）→ fetch 指定哈希取回 R192 后 soft 对齐单增量提交。
+
+Stage Summary:
+- 用户引文行四段全通道收敛：分类=字典、作者=缓存/补译、状态=字典、字数=数值格式化——「整行喂上游」劣质通道结构性退役，混合节点从「永不收敛」（ja/ko）与「劣质替换」（en）转为「段级最优通道即时化+渐进收敛」。
+- 双重置灾情恢复闭环（47/48 次）：翻译栈两次全量重建 + minisbd 预置坑 + 旧 inode 幽灵二度入册（「模板解析失败 function not defined」+「迁移列缺失」= 旧 inode 行为指纹，md5 双验法固化）。
+- 移交下一轮：①en/ja 首访让路延迟随舰队队列消化复判（结构性失衡 R190 既定，渲染闸契约不破）②四站窗口态持续观测 ③sto55 被动追踪 ④磁盘 22% 低位。
+- 【PAT 第 29 次提醒（用户侧）】R193 提交落本地（73791a6）；push 拒——R191 期 PAT 已失效（「Invalid username or token」），需用户提供新 PAT（仅 git remote set-url + push，严禁入库）。
+
+---
+Task ID: R193-finish
+Agent: Z.ai Code (main)
+Task: R193 收尾续接（ja/ko 复验中断恢复）——轮内遭遇第 49 次沙箱重置（运行时全灭、文件层幸存 R193 世代与上轮 worklog/提交记录）。
+
+Work Log:
+- 【第 49 次重置灾情定性（开局实证）】up 1 min；backend/:3031/:5000 全灭（scraper/:3032 boot 自拉幸存）；与 48 次同款形态但**文件层例外幸存**：R193c bin（20,605,318B=17:25 产物）、全树源码、上轮 worklog R193 条目与提交记录 73791a6 均在——灾情=运行时态全灭+dotfile 区（lt-venv/argos/toolchain/DB）全灭，仓库文件完好。
+- 【恢复矩阵（R192 SOP 复演，全绿闭环）】①backend run.sh 子 shell 拉起：DB 从零重建（schema.go 同步建表+seed 播种 25 规则/9 分类/homeConfig 三行日志）+ **E26 舰队自持自动重建 20 任务（19 running/1 paused 瞬态）**——规则灭任务灭但 E26 机制零人工闭环（第 47 次需人工介入的舰队恢复已进化为全自动）；②stealth：venv 重建（阿里镜像 cloakbrowser 0.6.5+iv8 0.1.4+playwright 1.53 锁版）+ chromium-146.0.7680.177.5 216MB ghfast 断点续传 1 轮收齐 + **平铺坑归位重排**（tar 释放 .cloakbrowser 根→mv 至 chromium-$VER/ 子目录，R158-c 坑存档复演）+ **R128 坑三度实证升级**：pkill -f "stealth-service/server.py" 全程未命中——相对路径启动（cd 后 `bash run.sh`/`venv/bin/python3 server.py`）cmdline 不含 "stealth-service/" 前缀，pgrep -f 前缀匹配失效→健康响应一直来自 00:17 老实例（PY=python3 固化无 venv）→ 整组 kill（pid 精确定位）后重拉三绿（cloak/cloakBinary/iv8=true）；③LibreTranslate：venv 重建+四件套 pin+install-models.sh 四模型直链收齐（zh→en 74MB/en→zh 70MB/en→ja 120MB/en→ko 120MB 共 ~6min）+:5000 四语对齐（languages 实证 en/zh-Hans/ja/ko）；④Go 工具链 go1.22.12 重装（阿里镜像 8s）——本轮未触发编译（R193c bin 幸存免重编）。
+- 【R193c ja/ko 复验闭环（上轮中断项补完）】书 725（我都大罗金仙了/飞云脚/serial/wordCount=0 列表采集不含字数）三语面 meta 行：en「Fantasy · Flying Cloud Foot · Ongoing」+ ja「ファンタジー · フライングクラウドフット · 連載」（作者 hop2 zh→en→ja 补译成功）+ ko「판타지 · Flying 클라우드 발 · 연재」（链路通，人名 en→ko 音译质量长尾=R190 已知域）；冷启动收敛曲线实测 en 45s→27s→5.5s、ja 90s 超时→40s→29s、ko 90s 超时→6.9s→4.9s——DB 全新百万级补译面 R190 既定节奏渐进收敛，meta 行三段先收敛（字典/缓存段粒度即时化）。agent-browser E2E 截图：整页四类对象（书名/分类/作者/状态/总点击/953 Chapters 数值化/简介/章题/UI）全英无中文滞留（/tmp/r193c-book-en.png）。
+- 【translate 裸启翻车三度重演+闭环】:3032 boot 自拉实例（bun pid 1097）llmCalls=55 燃烧（R191 契约 OFF 未生效）——/proc/1097/environ 实查 TRANSLATE_LLM 变量 0 命中确认裸启形态（run.sh export 链未经过）→ kill → backend-go R169 守护 30s 内正规拉起（bun dist/translate-service.js，environ OFF=1 实证、llmCalls=0、libreSegs 正常增长）——第 47 次翻车机理的第三次复演，守护树自愈闭环实证（30s 窗口内自动换正规实例）。
+- 【git .git 回退 R150 三度重演+处置】HEAD 回退 bf2e347(R150) 而工作树 R193 世代（git status 1491 文件 M）+ 远程头 ls-remote 实证 806aef7=R192 → fetch 指定哈希取回 + reset --soft 对齐 + 单增量提交 3607694（R193 全量：sweep 复合分片+防回炉闸修正+字典三语种+i18nNovelMaps 四调用点+worklog）——R193a 期配方固化复演，零冲突。
+- 【push 拒第 30 次】「Invalid username or token」——R191 期 PAT 持续失效，R193 提交滞留本地待新 PAT。
+
+Stage Summary:
+- R193 主线（用户引文 bug）三轮全闭环：核心刀+闸修正+三语面 E2E+截图存证；ja/ko 面 meta 行复验（上轮中断项）补完——混排节点三语全译实证。
+- 第 49 次重置恢复闭环：五端口全绿+舰队 E26 全自动自持+翻译栈全量重建；R128 相对路径 cmdline 匹配坑三度实证升级（pgrep -f 前缀匹配对相对路径启动失效——pkill/pgrep 须先实查 cmdline 形态）。
+- 移交下一轮：①bookInfo 30min 存量入队轮（00:47 首轮）后 :5000 队列深水期观测——en/ja 首访让路延迟复判 ②wordCount=0 书目书页详情采集后字数段复验（N万字数值化通道已实证 953 Chapters 形态）③push 待新 PAT（R193 提交 3607694 滞留本地）④磁盘 22% 低位。
+- 【PAT 第 30 次提醒（用户侧）】R193 提交落本地（3607694，单增量于 R192 之上）；push 拒——R191 期 PAT 已失效，需用户提供新 PAT（仅 git remote set-url + push，严禁入库）。

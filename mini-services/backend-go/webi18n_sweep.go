@@ -34,7 +34,10 @@ import (
         "crypto/sha256"
         "encoding/hex"
         "html"
+        "math"
+        "regexp"
         "sort"
+        "strconv"
         "strings"
         "unicode"
 )
@@ -226,6 +229,126 @@ func sweepFlightHash(texts []string) string {
         return hex.EncodeToString(h.Sum(nil))[:10]
 }
 
+// ---------- R193 复合节点分片解析（meta 行结构性翻译缺口根治） ----------
+
+// 背景实证（用户引文「玄幻奇幻 · 楚柳公子 · 连载 · 99.4万字」直出）：14 主题的
+// meta 行把 分类名·作者·状态·字数 四类 DB 派生值插值进同一文本节点——整行喂
+// libre 会被劣质丢件（实测 zh→en 输出「Master Chu Liu, 994,000 words」，分类与
+// 状态双丢）。整行永不吃上游；按中点分隔符拆段后各段走各自最优通道：
+// 分类名/状态词 → i18nDict 字典直查（零上游）、N万字/N字/N章/N点击 → 数值格式化
+// （wcFmtL 同源零上游）、作者名 → 缓存/补译管线（短文本秒级）。
+// 模板零改动覆盖全部主题（含未来新增主题），位置级重建语义不变。
+
+// sweepTok 复合节点令牌：glue=分隔符原样保留；text=待解析段（已 TrimSpace）
+type sweepTok struct {
+        glue bool
+        s    string
+}
+
+// sweepMidRe 中点分隔符（含空格形态「 · 」与紧贴形态「·」；glue 原样保留重建）
+var sweepMidRe = regexp.MustCompile(` · |·`)
+
+// sweepTokenize 按中点分隔符切分节点为令牌流（文本段/分隔符交替，全路径前进）
+func sweepTokenize(core string) []sweepTok {
+        idx := sweepMidRe.FindAllStringIndex(core, -1)
+        if len(idx) == 0 {
+                return []sweepTok{{s: core}}
+        }
+        toks := make([]sweepTok, 0, len(idx)*2+1)
+        prev := 0
+        for _, ix := range idx {
+                if ix[0] > prev {
+                        toks = append(toks, sweepTok{s: strings.TrimSpace(core[prev:ix[0]])})
+                }
+                toks = append(toks, sweepTok{glue: true, s: core[ix[0]:ix[1]]})
+                prev = ix[1]
+        }
+        if prev < len(core) {
+                toks = append(toks, sweepTok{s: strings.TrimSpace(core[prev:])})
+        }
+        return toks
+}
+
+// i18nNumFmtRe 数值段形态：N万字 / N万 / N字 / N章 / N点击（模板 wcFmt/clicks 渲染产物）
+var i18nNumFmtRe = regexp.MustCompile(`^(\d+(?:\.\d+)?)(万字|万|字|章|点击)$`)
+
+// i18nNumTotalRe 总量段形态：共N章（toc 页头混排段；空格归一化后匹配）
+var i18nNumTotalRe = regexp.MustCompile(`^共(\d+)章$`)
+
+// i18nNumFmt 数值段语种化（免上游）：99.4万字→wcFmtL(en)→"994k"；3727字→"3.7k"；
+// 312章→Tf "{0} 章"；4567点击→Tf "{0}点击"；共557章→Tf "共{0}章"。
+// zh-CN 不进本函数（调用方保证）。匹配前做空格归一化（模板「312 章」「共 557 章」
+// 两种排版形态同源命中）。
+func i18nNumFmt(lang, s string) (string, bool) {
+        norm := strings.ReplaceAll(strings.TrimSpace(s), " ", "")
+        if m := i18nNumTotalRe.FindStringSubmatch(norm); m != nil {
+                if n, err := strconv.ParseInt(m[1], 10, 64); err == nil && n > 0 && n <= 1e9 {
+                        return tmplTf(lang, "共{0}章", n), true
+                }
+                return "", false
+        }
+        m := i18nNumFmtRe.FindStringSubmatch(norm)
+        if m == nil {
+                return "", false
+        }
+        f, err := strconv.ParseFloat(m[1], 64)
+        if err != nil || f <= 0 || f > 1e12 {
+                return "", false
+        }
+        switch m[2] {
+        case "万字", "万":
+                return wcFmtL(lang, int64(math.Round(f*10000))), true
+        case "字":
+                return wcFmtL(lang, int64(math.Round(f))), true
+        case "章":
+                return tmplTf(lang, "{0} 章", int64(math.Round(f))), true
+        case "点击":
+                return tmplTf(lang, "{0}点击", int64(math.Round(f))), true
+        }
+        return "", false
+}
+
+// sweepPartResolve 复合段解析链：i18nDict 直查 → 数值格式化 → 短文本 LRU。
+// 未命中返回空串（进缓存/补译面）。
+func sweepPartResolve(lang, part string) string {
+        if v := tmplT(lang, part); v != part && v != "" {
+                return v
+        }
+        if v, ok := i18nNumFmt(lang, part); ok && v != "" {
+                return v
+        }
+        if len([]rune(part)) <= sweepShortRunes {
+                if m := i18nShortGet(lang, []string{part}); m[part] != "" {
+                        return m[part]
+                }
+        }
+        return ""
+}
+
+// sweepComposite 复合节点解析态：令牌流 + 段级译文归属（comp 仅存已解析段）
+type sweepComposite struct {
+        toks []sweepTok
+        comp map[string]string
+}
+
+// render 拼装复合译文：已解析段→译文，未解析段→原文（部分解析即部分替换，
+// 残余段下轮渲染由缓存/预热命中收敛——幂等收敛语义）。
+func (sc *sweepComposite) render() string {
+        var b strings.Builder
+        for _, tk := range sc.toks {
+                if tk.glue || tk.s == "" {
+                        b.WriteString(tk.s)
+                        continue
+                }
+                if v, ok := sc.comp[tk.s]; ok && v != "" {
+                        b.WriteString(v)
+                } else {
+                        b.WriteString(tk.s)
+                }
+        }
+        return b.String()
+}
+
 // i18nSweepHTML 渲染出口清扫主入口：扫描→去重→查译文→分流补译→位置级重建。
 // flightBase 空串 = 不做异步预热（调用面显式禁用时用）。
 func i18nSweepHTML(lang, flightBase string, novelID int64, htmlStr string) string {
@@ -245,8 +368,12 @@ func i18nSweepHTML(lang, flightBase string, novelID int64, htmlStr string) strin
                         continue
                 }
                 // R190 防回炉：已属目标语种的段（ja 假名/ko 谚文）不再送翻——数据面译文
-                // 会被本 sweep 二次收集，zh→ja 管线回炉产出垃圾译文且 v!=t 替换显示
-                if i18nLooksTargetLang(lang, core) {
+                // 会被本 sweep 二次收集，zh→ja 管线回炉产出垃圾译文且 v!=t 替换显示。
+                // R193 修正：混排节点（含·分隔符）不整体跳过——目标语种特征可能只覆盖
+                // 个别段（数据面已译分类名 + 未译状态/字数同节点），节点级跳过会让残余
+                // 中文永久滞留；交由复合分片的段级防回炉（i18nLooksTargetLang per part）
+                // 精确豁免。纯目标语种节点（无·）维持节点级跳过（译后标题幂等保护）。
+                if i18nLooksTargetLang(lang, core) && !strings.Contains(core, "·") {
                         continue
                 }
                 rn := len([]rune(core))
@@ -282,9 +409,62 @@ func i18nSweepHTML(lang, flightBase string, novelID int64, htmlStr string) strin
                 }
                 need = append(need, t)
         }
-        keys := make([]string, len(need))
-        for i, t := range need {
-                keys[i] = translateCacheKey(t, lang)
+        // R193 复合节点分片：含「·」且整链未解的 meta 行（分类·作者·状态·字数混排）
+        // 整行永不吃上游/整行缓存（历史 libre 劣质丢件产物不回吃），拆段后各段走各自
+        // 最优通道（字典/数值/LRU 即时命中）→ 未解段并入下方同一批量缓存/补译面。
+        comps := map[string]*sweepComposite{}
+        partNeed := make([]string, 0, 8)
+        partSeen := map[string]bool{}
+        nextNeed := make([]string, 0, len(need))
+        for _, t := range need {
+                if !strings.Contains(t, "·") {
+                        nextNeed = append(nextNeed, t)
+                        continue
+                }
+                toks := sweepTokenize(t)
+                texts, han := 0, 0
+                for _, tk := range toks {
+                        if tk.glue || tk.s == "" {
+                                continue
+                        }
+                        texts++
+                        if sweepHasHan(tk.s) {
+                                han++
+                        }
+                }
+                if texts < 2 || han == 0 { // 非复合形态（数字/日期等含·段）保守回退整链
+                        nextNeed = append(nextNeed, t)
+                        continue
+                }
+                sc := &sweepComposite{toks: toks, comp: map[string]string{}}
+                for _, tk := range toks {
+                        if tk.glue || tk.s == "" || !sweepHasHan(tk.s) {
+                                continue
+                        }
+                        if i18nLooksTargetLang(lang, tk.s) { // 防回炉同口径（段级）
+                                continue
+                        }
+                        if v := sweepPartResolve(lang, tk.s); v != "" {
+                                sc.comp[tk.s] = v
+                                continue
+                        }
+                        if !partSeen[tk.s] {
+                                partSeen[tk.s] = true
+                                partNeed = append(partNeed, tk.s)
+                        }
+                }
+                comps[t] = sc
+                if v := sc.render(); v != t { // 已有段解析命中 → 部分替换即生效
+                        tr[t] = v
+                }
+        }
+        need = nextNeed
+        keys := make([]string, 0, len(need)+len(partNeed))
+        for _, t := range need {
+                keys = append(keys, translateCacheKey(t, lang))
+        }
+        for _, t := range partNeed {
+                keys = append(keys, translateCacheKey(t, lang))
         }
         cached := translateCacheGet(keys) // 单次批量（IN 90 分批内聚在 translateCacheGet）
         for _, t := range need {
@@ -295,22 +475,83 @@ func i18nSweepHTML(lang, flightBase string, novelID int64, htmlStr string) strin
                         }
                 }
         }
+        compPartFilled := map[string]string{}
+        for _, t := range partNeed {
+                if v, ok := cached[translateCacheKey(t, lang)]; ok && v != "" {
+                        compPartFilled[t] = v
+                        if len([]rune(t)) <= sweepShortRunes {
+                                i18nShortOverwrite(lang, map[string]string{t: v})
+                        }
+                }
+        }
+        if len(compPartFilled) > 0 {
+                for core, sc := range comps {
+                        for p, v := range compPartFilled {
+                                if _, ok := sc.comp[p]; !ok {
+                                        sc.comp[p] = v
+                                }
+                        }
+                        if v := sc.render(); v != core {
+                                tr[core] = v
+                        }
+                }
+        }
+        compPartMiss := make([]string, 0, len(partNeed))
+        for _, t := range partNeed {
+                if _, ok := compPartFilled[t]; !ok {
+                        compPartMiss = append(compPartMiss, t)
+                }
+        }
         // 未命中分流：OpenCC 语种（zh-Hant/zh-HK）同步补译（秒级词典）；libre 语种 R190
-        // 同步补译完整性闸（预算内译文展示前落库回填）→ 预算外残余异步预热
-        miss := make([]string, 0, len(order))
+        // 同步补译完整性闸（预算内译文展示前落库回填）→ 预算外残余异步预热。
+        // 复合节点不入 miss（整行补译=劣质丢件），未解段以段粒度进补译面。
+        miss := make([]string, 0, len(order)+len(compPartMiss))
         for _, t := range order {
+                if _, isComp := comps[t]; isComp {
+                        continue
+                }
                 if _, ok := tr[t]; !ok {
                         miss = append(miss, t)
                 }
         }
+        miss = append(miss, compPartMiss...)
         if len(miss) > 0 {
                 if i18nLangIsOpenCC(lang) {
                         i18nSweepSyncFill(lang, novelID, miss, tr)
+                        // zh-Hant 段级补译结果同样回填复合节点（miss 含复合段）
+                        for core, sc := range comps {
+                                for _, tk := range sc.toks {
+                                        if tk.glue || tk.s == "" || !sweepHasHan(tk.s) {
+                                                continue
+                                        }
+                                        if v, ok := tr[tk.s]; ok && v != "" && v != tk.s {
+                                                if _, has := sc.comp[tk.s]; !has {
+                                                        sc.comp[tk.s] = v
+                                                }
+                                        }
+                                }
+                                if v := sc.render(); v != core {
+                                        tr[core] = v
+                                }
+                        }
                 } else {
                         filled := i18nSyncFillMisses(lang, novelID, miss)
                         for t, v := range filled {
                                 if v != "" && v != t {
                                         tr[t] = v
+                                }
+                        }
+                        // 段级补译成果回填复合节点（部分解析即部分替换，幂等收敛）
+                        if len(filled) > 0 {
+                                for core, sc := range comps {
+                                        for p, v := range filled {
+                                                if _, ok := sc.comp[p]; !ok {
+                                                        sc.comp[p] = v
+                                                }
+                                        }
+                                        if v := sc.render(); v != core {
+                                                tr[core] = v
+                                        }
                                 }
                         }
                         rest := make([]string, 0, len(miss))
