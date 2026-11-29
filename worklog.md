@@ -6147,3 +6147,20 @@ Stage Summary:
 - 第 49 次重置恢复闭环：五端口全绿+舰队 E26 全自动自持+翻译栈全量重建；R128 相对路径 cmdline 匹配坑三度实证升级（pgrep -f 前缀匹配对相对路径启动失效——pkill/pgrep 须先实查 cmdline 形态）。
 - 移交下一轮：①bookInfo 30min 存量入队轮（00:47 首轮）后 :5000 队列深水期观测——en/ja 首访让路延迟复判 ②wordCount=0 书目书页详情采集后字数段复验（N万字数值化通道已实证 953 Chapters 形态）③磁盘 22% 低位（push 项已闭环：R193=d707340 入远程）。
 - 【PAT 第 30 次提醒（用户侧）】R191 期 PAT 持续失效（两次 push 拒「Invalid username or token」）→ 用户 IM 直发新 PAT → remote set-url（仅 remote url，不落仓库文件）+ push 成功（806aef7..d707340 main）+ ls-remote 远程头 d707340c 实证一致 + 空 ~/.git-credentials 清理（避免混淆）——R193 全量入远程，PAT 滞留期结束。
+
+---
+Task ID: R50-patrol
+Agent: Z.ai Code (main)
+Task: cron 巡检两轮（14:24/22:24）——:5000 两度全灭重建 + 第 50 次重置（git 回退四度重演+remote url 回退）+ argos-dl4 并行范式入库。
+
+Work Log:
+- 【14:24 巡检轮】:5000 失联（venv/lt-venv/模型 8h 窗口期二度被清杀器全灭，R185 守护三定位全 false 静默跳过=设计内）→ lt-restore-r48.sh 复演重建 + **LOAD_ONLY 固化坑新形态入册**（脚本末尾拉起早于 en→ko 装完 → languages 固化 2 语对——run.sh 重启环只在崩溃轮重算，进程不崩不重算）→ pkill 触发重启环重算四语对齐。
+- 【22:24 巡检轮】:5000 三度全灭（14:24 重建仅存活 8h）+ **第 50 次重置灾情**：git HEAD 回退 R150 四度重演 + **remote url 回退旧 PAT（ghp_ea6N）**——.git/config 随 .git 目录整体回退，用户新 PAT 被覆盖（remote get-url 实查 ghp_ea6N 前缀确认）→ remote set-url 恢复 ghp_vcyp 后 push 通。
+- 【git 回退四度处置新坑】fetch 指定哈希 96a5a7e 被 GitHub uploadpack 拒（allowReachableSHA1InWant 未开）+ fetch main 三连败（GnuTLS/timeout，22:24 时段 GitHub 通道劣化）+ **本地 origin/main 引用停 R150 坑复演**（fetch 失败时 reset --soft origin/main 落陈旧引用）→ **--depth=1 浅 fetch 破局**（传输量大减后一次成功，浅边界=远程头不碍增量提交与 push）→ soft 对齐 + 单增量提交 4aa7976 + push 确认（ls-remote 4aa7976）。
+- 【argos-dl4 并行范式入库（scripts/argos-dl4-r50.sh）】串行 install-models.sh 下载 26KB/s（en_ja 剩余 ~70min 不可接受）→ 4 路 Range 分块并行（curl -r 分段+断点续传+part 独立文件）聚合 ~320-700KB/s，120MB×2 ~15min 收齐且字节精确匹配；**新坑入册：part 尾部损坏**——en_ja 首拼 zip 中央目录损坏（zipfile 判 not a zip；en_ko 同流程 12 entries 零损坏=概率性 curl append 错误页混入）→ 删 part3 单块断点重下重拼校验通过（12 entries bad:None）→ venv python install_from_path 直装。dl4 收齐后 install-models.sh 串行进程若在跑会经 getsize 路径检查无缝接管（本轮先杀树避竞争）。
+- 【终态】五端口 200×5 + :5000 四语对（en/zh-Hans/ja/ko）+ ja/ko hop2 冒烟通（フライングクラウドフット/Flying 클라우드 발）+ 磁盘 49%（临时模型文件清后）。
+
+Stage Summary:
+- 清杀器对 venv/模型的高频清除（8h 周期）成为常态威胁：单日 :5000 两度全灭重建——lt-restore 固化脚本 + argos-dl4 并行加速使单轮重建 ~25min（原 ~60min+）。
+- 移交下一轮：①venv/模型幸存区抗清杀加固待议（R185 守护自建 venv 分支/更稳落盘位）②GitHub 通道窗口期劣化对策（--depth=1 常态化+ls-remote 轻量探活）③磁盘 49% 观测。
+- 【PAT 提醒】remote url 内 PAT 已随第 50 次重置被覆盖为旧值后恢复 ghp_vcyp——**PAT 在 remote url 中的持久性不可依赖**（重置即丢），滞留提交需及时 push。
