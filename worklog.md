@@ -6198,3 +6198,20 @@ Stage Summary:
 - 幽灵幸存态入册：服务进程 200 不代表文件层健康——venv/binary 被清后进程是定时炸弹，巡检配方边界外的实质自愈（venv 重建+binary 回位+正规重拉）本轮首次触发。
 - 后台长跑进程不可靠性上升（cloak 两度中段被杀）：恢复类下载建议前台短周期循环或分段管控。
 - 移交下一轮：①清杀器 8h 周期持续（本轮 :5000 五度/:3031 双件灭）②fleet 采集速率观测 ③磁盘 65% 观测（cloak tar.gz 216MB 可清）。
+
+---
+Task ID: R54-patrol
+Agent: Z.ai Code (main)
+Task: cron 巡检（06:24）——第 54 次重置（git 回退八度+scripts 选择性清杀复演）+:5000 六度全灭+:3031 双件灭重建。
+
+Work Log:
+- 【第 54 次重置灾情】磁盘 22% 干净态；git HEAD 回退 R150（八度）；scripts 双脚本被清（选择性清杀三度复演，lt-restore/argos-dl4/cloak-download 全灭）；lt venv+argos 模型+cloak chromium 全灭；:3000/:3030/:3032 幸存三绿。
+- 【git 八度处置一次通】ls-remote 探活 0befa27（R53 头完好）→ fetch --depth=1 一次成功 → soft 对齐 + checkout <hash> -- . 整树找回（status 0 干净，三脚本回归）。配方定型后零踩坑。
+- 【:5000 六度重建 ~8min】venv+libretranslate 1.9.6（argostranslate 模块由 argos-translate-lt 自带确认二次）→ argos-dl4 四模型版 480MB 全数收齐（zip 校验 12/12/13/13 零损坏）→ install-models.sh ALL_DONE → run.sh 拉起四语对齐零固化 → en→ja 冒烟通（ファンタシー・フライングクラウドフット）。cwd 漂移坑两度防御性复演（命令无输出即漂移，绝对路径/显式 cd 破局）。
+- 【:3031 双件灭重建】venv 三包重建 OK → cloak 216MB **单轮一把收齐**（网络窗口极好，历史首次零断点）→ 解压+归位重排 → ensure 早期裸启实例占端口（pid 1189 三 false）→ 杀后重启环接管仍三 false（**R128 PY 固化坑三度复演**：venv 缺失期启动的环壳固化系统 python，venv 重建后不自动切换）→ 整组杀+正规拉起（venv/bin/python3）三绿。
+- 【终态】五端口 200×5 + :5000 四语对（en/zh-Hans/ja/ko）+ :3031 cloak/binary/iv8 三绿 + 磁盘 55% + git=远程=0befa27（worklog 待随本条目 push）。
+
+Stage Summary:
+- 重置灾情形态序列化观测：52（工作树 1380 删+运行时全灭）→53（git 七度+幽灵裸启）→54（scripts 清杀+双端口重灾）——每轮灾情组合不同但 SOP 配方收敛为三步固定序列（git 对齐→:5000 拆步→:3031 三件套），单轮恢复 ~20min。
+- PY 固化坑三度复演升级为标准检查项：venv 重建后必须整组杀环壳（不止 server.py）再拉起，health 三 false 即固化信号。
+- 移交下一轮：①清杀器 8h 周期持续（单日 :5000 两度重建常态）②fleet 采集速率观测 ③磁盘 55%（cloak tar.gz 216MB 可清备用）。
