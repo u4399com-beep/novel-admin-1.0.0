@@ -6215,3 +6215,19 @@ Stage Summary:
 - 重置灾情形态序列化观测：52（工作树 1380 删+运行时全灭）→53（git 七度+幽灵裸启）→54（scripts 清杀+双端口重灾）——每轮灾情组合不同但 SOP 配方收敛为三步固定序列（git 对齐→:5000 拆步→:3031 三件套），单轮恢复 ~20min。
 - PY 固化坑三度复演升级为标准检查项：venv 重建后必须整组杀环壳（不止 server.py）再拉起，health 三 false 即固化信号。
 - 移交下一轮：①清杀器 8h 周期持续（单日 :5000 两度重建常态）②fleet 采集速率观测 ③磁盘 55%（cloak tar.gz 216MB 可清备用）。
+
+---
+Task ID: R55-optimize
+Agent: Z.ai Code (main)
+Task: 自愈体系优化——R52-R54 三轮人肉踩坑固化进脚本（幽灵幸存态/PY 固化/LOAD_ONLY 语对/文件层重建全自动）。
+
+Work Log:
+- 【新增 scripts/stealth-restore-r54.sh】stealth 三件套全量恢复（与 lt-restore-r48.sh 对称）：venv 三包→cloak 216MB 前台自续传循环（R53 后台被杀坑对策内嵌，part 落盘断点跨轮续传）→tar 平铺归位重排→binary_info 验证→PY 固化检测+整组换血（cwd 精确锁定环壳，R128 配方）。幂等五段：全绿态 3.3s 秒完（本轮冒烟实证）。
+- 【升级 ensure-services.sh v2 深度自愈层】三层健康模型+自愈矩阵插在 OK 判定前：L2a LT 文件层（venv bin+四模型目录）灭→异步 lt-restore；L2b stealth 文件层（venv+chrome）灭→异步 stealth-restore；L3 PY 固化检测（cmdline 无 venv 前缀即整组杀正规拉起）；L4 语对验证（响应中缺四码任一=pkill 触发重启环重算，仅对已响应态处置防冷启动误杀）。30min 防重入闸（flag 文件）防风暴；重活异步 setsid nohup 不阻塞（被杀由巡检 8h 节奏兜底收敛）。
+- 【新坑入册：argos 目录名漂移】en_ja/en_ko 1_1 版模型安装后目录名=短码形态（en_ja），与 1_9 版（translate-en_zh-1_9 全名形态）不一致——首版检测列表硬编码全名形态误报触发了一次自动 lt-restore（被杀前已 rm venv，二轮触发成为正确响应并数十秒幂等恢复：pip 缓存幸存+模型全跳过）。
+- 【验证矩阵】bash -n 双脚本语法过；健康态冒烟 84ms 秒退零触发（修正后）；lt-restore 幂等恢复端到端实证（rm 后自动重建+模型跳过+run.sh 拉起）；stealth-restore 幂等冒烟 3.3s 五段全跳过；:5000 正规实例确认（venv/bin/libretranslate --load-only en,ja,ko,zh）。
+- 【终态】五端口全绿+深度层全绿静默+git 待随本条目 push。
+
+Stage Summary:
+- 自愈体系升级为四层自动化：下次巡检（8h 后）cron 配方不变，ensure-services.sh 深度层自动处置幽灵幸存态/PY 固化/语对固化/文件层灭四类故障——R52-R54 轮人肉 SOP（~20min/轮）压缩为脚本自动（健康秒退/故障异步重建）。
+- 移交下一轮：①深度层实战首验（下轮巡检如遇重置自动处置，观察 /tmp/lt-restore-auto.log 与 /tmp/stealth-restore-auto.log）②防重入闸 30min 与巡检 8h 间隔的收敛性观测 ③argos 目录名漂移若版本升级需同步检测列表。

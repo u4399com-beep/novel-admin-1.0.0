@@ -70,6 +70,86 @@ if [ -x "$LT_BIN" ] || command -v libretranslate >/dev/null 2>&1; then
     fi
   fi
 fi
+# ============ R55 深度自愈层（三层健康模型，R53/R54 三轮人肉踩坑固化） ============
+# L1 服务层=上方 curl 探活；L2 文件层=venv/binary/模型存在性（幽灵幸存态：服务 200 但
+# 文件被清，重启即死）；L3 进程层=PY 固化检测（R128 三度复演：环壳固化系统 python，
+# venv 重建后不自动切换，health 三 false 即固化信号）；L4 语对层=/languages 四语对形态
+# （LOAD_ONLY 固化：进程启动时装载何语对即固化，不崩不重算）。
+# 健康态零开销（文件测试+1 curl 毫秒级）；重活（venv/模型/下载重建）异步触发 restore
+# 脚本+防重入闸（30min），不阻塞本脚本；被杀风险由巡检 8h 节奏兜底收敛。
+LT_ST_FLAG=/tmp/deep-restore-lt.flag
+ST_ST_FLAG=/tmp/deep-restore-st.flag
+restorable() { # restorable <flagfile>：30min 防重入闸
+  [ -f "$1" ] && [ $(( $(date +%s) - $(stat -c %Y "$1" 2>/dev/null || echo 0) )) -lt 1800 ] && return 1
+  touch "$1" 2>/dev/null; return 0
+}
+
+# --- L2a: LT 文件层（venv bin + argos 四模型）灭 → 异步 lt-restore ---
+LT_BIN="$ROOT/mini-services/libretranslate/venv/bin/libretranslate"
+LT_MODELS="$HOME/.local/share/argos-translate/packages"
+lt_missing=0
+[ -x "$LT_BIN" ] || lt_missing=1
+for m in translate-zh_en-1_9 translate-en_zh-1_9 en_ja en_ko; do  # 1_1 版模型装后目录名=短码形态（R55 实证）
+  [ -d "$LT_MODELS/$m" ] || lt_missing=1
+done
+if [ "$lt_missing" = "1" ] && restorable "$LT_ST_FLAG"; then
+  echo "[ensure-deep] LT 文件层缺失（venv/模型）→ 异步 lt-restore-r48"
+  (setsid nohup bash "$ROOT/scripts/lt-restore-r48.sh" >/tmp/lt-restore-auto.log 2>&1 &)
+fi
+
+# --- L2b: stealth 文件层（venv + cloak chrome）灭 → 异步 stealth-restore ---
+ST_BIN="$ROOT/mini-services/stealth-service/venv/bin/python3"
+ST_CHROME="$HOME/.cloakbrowser/chromium-146.0.7680.177.5/chrome"
+if [ ! -x "$ST_BIN" ] || [ ! -x "$ST_CHROME" ]; then
+  if restorable "$ST_ST_FLAG"; then
+    echo "[ensure-deep] stealth 文件层缺失（venv/binary）→ 异步 stealth-restore-r54"
+    (setsid nohup bash "$ROOT/scripts/stealth-restore-r54.sh" >/tmp/stealth-restore-auto.log 2>&1 &)
+  fi
+fi
+
+# --- L3: stealth PY 固化检测（仅 venv/binary 幸存时；幽灵固化态换血） ---
+if [ -x "$ST_BIN" ] && [ -x "$ST_CHROME" ]; then
+  sp=$(pgrep -f 'server\.py' | head -1)
+  if [ -n "$sp" ]; then
+    scline=$(tr '\0' ' ' < "/proc/$sp/cmdline" 2>/dev/null || echo "")
+    case "$scline" in
+      *venv/bin/python3*) : ;;  # 正规实例，不动
+      *)
+        if restorable "$ST_ST_FLAG"; then
+          echo "[ensure-deep] stealth PY 固化（pid $sp cmdline=[$scline]）→ 整组杀+正规拉起"
+          pkill -f "stealth-service/run\.sh" 2>/dev/null
+          # R128：cmdline 相对路径匹配不可靠（"./run.sh" 无前缀），cwd 精确锁定环壳
+          for pid in $(pgrep -f 'run\.sh' 2>/dev/null); do
+            [ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" = "$ROOT/mini-services/stealth-service" ] && kill "$pid" 2>/dev/null
+          done
+          pkill -f 'server\.py' 2>/dev/null; sleep 2
+          (cd "$ROOT/mini-services/stealth-service" && nohup bash run.sh >>/tmp/stealth.log 2>&1 &)
+        fi ;;
+    esac
+  fi
+fi
+
+# --- L4: LT 语对验证（venv 幸存且 :5000 已响应时检查四语对形态） ---
+# 仅对「已在响应但语对缺」处置（=LOAD_ONLY 固化，pkill 触发重算）；无响应交给拉起逻辑
+# 与模型装载窗口（15-25s），防止冷启动误杀成无限循环。
+if [ -x "$LT_BIN" ]; then
+  llangs=$(curl -s --max-time 6 http://127.0.0.1:5000/languages 2>/dev/null | tr -d ' ' || echo "")
+  if [ -n "$llangs" ]; then
+    for code in '"code":"en"' '"code":"zh-Hans"' '"code":"ja"' '"code":"ko"'; do
+      case "$llangs" in
+        *"$code"*) : ;;
+        *)
+          if restorable "$LT_ST_FLAG"; then
+            echo "[ensure-deep] LT 语对固化缺失（$code）→ pkill 触发重启环重算"
+            pkill -f 'venv/bin/libretranslate' 2>/dev/null; sleep 1
+            pkill -f 'libretranslate' 2>/dev/null
+          fi
+          break ;;
+      esac
+    done
+  fi
+fi
+
 [ "$OK" = "1" ] && exit 0
 # backend
 if ! curl -s --max-time 2 http://127.0.0.1:3000/api/health | rg -q '"ok":true'; then
