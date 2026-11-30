@@ -6164,3 +6164,19 @@ Stage Summary:
 - 清杀器对 venv/模型的高频清除（8h 周期）成为常态威胁：单日 :5000 两度全灭重建——lt-restore 固化脚本 + argos-dl4 并行加速使单轮重建 ~25min（原 ~60min+）。
 - 移交下一轮：①venv/模型幸存区抗清杀加固待议（R185 守护自建 venv 分支/更稳落盘位）②GitHub 通道窗口期劣化对策（--depth=1 常态化+ls-remote 轻量探活）③磁盘 49% 观测。
 - 【PAT 提醒】remote url 内 PAT 已随第 50 次重置被覆盖为旧值后恢复 ghp_vcyp——**PAT 在 remote url 中的持久性不可依赖**（重置即丢），滞留提交需及时 push。
+
+---
+Task ID: R52-patrol
+Agent: Z.ai Code (main)
+Task: cron 巡检（14:24）——第 52 次重置（git 回退六度+工作树 1380 文件物理删除+五端口双灭）全量恢复。
+
+Work Log:
+- 【第 52 次重置灾情定性】up 1 min；:3031/:5000 双灭（:3000/:3030/:3032 run.sh 自拉幸存）；git HEAD 回退 R150 六度重演；Go 工具链灭；**工作树 1380 文件物理删除**（README/docs-images/散件——非完全幸存形态，源码核心/bin/DB(gitignore 保护) 幸存，status D 1380+MM 80+?? 28）。
+- 【git 六度处置（配方定型）】ls-remote 远程头 f564c0b 完好 → --depth=1 浅 fetch → soft 对齐 → checkout origin/main -- scripts/ 三脚本 → remote url 恢复 ghp_vcyp（重置覆盖旧值六度重演）→ **checkout origin/main -- . 工作树全量恢复**（1380 删除文件回归，status 0 与远程完全对齐——本次新增刀：工作树物理删除态用整树 checkout 而非逐文件，gitignore 保护运行时不受染）。
+- 【五端口恢复矩阵】backend run.sh 自拉（DB 零重建中 seed 舰队自持）；stealth venv 重建+cloak 216MB ghfast 1 轮收齐+归位重排+**R128 相对路径坑四度实证**（boot 自拉 run.sh cmdline "./run.sh" 无 stealth 前缀——case 匹配 "*stealth*" 未命中，flock 持锁者 PY=python3 固化反复拉系统 python server.py 三 false；pid 精确整杀 1167 树后重拉三绿）；lt-restore 第四轮复演 ~5min 收齐（网速窗口好）四语对齐无固化坑；Go 工具链 8s。
+- 【终态】五端口 200×5+四语对（en/zh-Hans/ja/ko）+舰队 655 本书 15 running+磁盘 56%（临时清后）+git 与远程完全同步（f564c0b）。
+
+Stage Summary:
+- 重置灾情三形态定型：①纯 .git 回退（工作树幸存——soft 对齐即可）②工作树部分删除（1380 文件 D——整树 checkout origin/main -- . 恢复）③运行时全灭（SOP 复演）。第 52 次为 ②+③ 复合形态。
+- 清杀器 8h 周期持续：单日四轮 :5000 重建+chromium/venv 反复——固化脚本群（lt-restore/argos-dl4/cloak-download）+ git 远程头为唯一可靠恢复源。
+- 移交下一轮：①worklog 本条目随下次增量 push ②清杀器根因（磁盘 56% 未及阈值仍高频清）待观察 ③fleet 655 书采集速率观测。
