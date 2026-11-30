@@ -6180,3 +6180,21 @@ Stage Summary:
 - 重置灾情三形态定型：①纯 .git 回退（工作树幸存——soft 对齐即可）②工作树部分删除（1380 文件 D——整树 checkout origin/main -- . 恢复）③运行时全灭（SOP 复演）。第 52 次为 ②+③ 复合形态。
 - 清杀器 8h 周期持续：单日四轮 :5000 重建+chromium/venv 反复——固化脚本群（lt-restore/argos-dl4/cloak-download）+ git 远程头为唯一可靠恢复源。
 - 移交下一轮：①worklog 本条目随下次增量 push ②清杀器根因（磁盘 56% 未及阈值仍高频清）待观察 ③fleet 655 书采集速率观测。
+
+---
+Task ID: R53-patrol
+Agent: Z.ai Code (main)
+Task: cron 巡检（22:24）——第 53 次重置（git 回退七度+工作树物理删除复演）+:5000 五度全灭+:3031 幽灵裸启三绿恢复。
+
+Work Log:
+- 【第 53 次重置定性】git HEAD 回退 R150（七度重演）；工作树物理删除复演（README/docs-images 等 D 态）；scripts 幸存（lt-restore/argos-dl4/cloak-download 三件齐）；**remote url PAT 首次幸存**（redacted 但 ls-remote 直通——52 次被覆盖、53 次例外，持久性仍不可依赖）。远程头 216941a=另一会话 R52-patrol 恢复成果（含整树 checkout 新刀+1380 文件找回），本沙箱为其后又一轮重置。
+- 【git 七度处置】ls-remote 探活远程 216941a → fetch 单哈希首试 60s 超时（夜间通道劣化）→ 重试 110s 成功落库 → soft 对齐 → **checkout <hash> -- . 整树找回**（status 1495→0，配方二次复演有效）。
+- 【:5000 五度全灭重建】venv+argos 模型双灭 → lt-restore 配方拆步复演；**工作目录漂移坑入册**：persistent shell cwd 漂移致 `./venv/bin/pip` 解析到 my-project/venv 误装（libretranslate+argos 全家进错 venv）→ 卸载清理+绝对路径重装；argostranslate 模块名由 argos-translate-lt 1.12.1 提供（1.9.6 依赖链自带，无需另装）。
+- 【argos-dl4 升级四模型版】zh_en/en_zh 纳入并行（16 路 curl），480MB 四模型 **60 秒收齐**（历史最快，网络窗口好），zipfile 校验 12/12/13/13 entries 零损坏 → install-models.sh getsize 路径接管安装 ALL_DONE，四语对齐零 LOAD_ONLY 固化。
+- 【:3031 幽灵裸启三绿恢复】venv+chromium 双灭但进程幸存 200（文件删除句柄未释放=重启即死）→ venv 三包重建（cloakbrowser<0.7/iv8/playwright 1.53）；chromium 216MB 下载**后台进程两度离奇死亡**（下载中段被杀非超时点）→ **前台短周期循环管控破局**（3+1 轮 curl -C - 每轮 ~40MB@300KB/s）；tar 平铺坑归位重排；R128 PY 固化坑复演（重启环壳固化系统 python，venv 重建后不自动切换，health 仍全 false）→ 整组 pid 精确杀+正规拉起（venv/bin/python3 server.py）三绿。
+- 【终态】五端口 200×5 + :5000 四语对（en/zh-Hans/ja/ko）+ en→ja 冒烟通 + :3031 cloak/binary/iv8 三绿 + 磁盘 65% + git 对齐远程 216941a。
+
+Stage Summary:
+- 幽灵幸存态入册：服务进程 200 不代表文件层健康——venv/binary 被清后进程是定时炸弹，巡检配方边界外的实质自愈（venv 重建+binary 回位+正规重拉）本轮首次触发。
+- 后台长跑进程不可靠性上升（cloak 两度中段被杀）：恢复类下载建议前台短周期循环或分段管控。
+- 移交下一轮：①清杀器 8h 周期持续（本轮 :5000 五度/:3031 双件灭）②fleet 采集速率观测 ③磁盘 65% 观测（cloak tar.gz 216MB 可清）。

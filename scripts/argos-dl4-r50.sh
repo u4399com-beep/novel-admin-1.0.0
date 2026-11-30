@@ -33,9 +33,13 @@ dl4() {  # dl4 <url> <total> <out>
   [ "$final" -eq "$total" ] && rm -f "${out}".part*
 }
 
-dl4 "$URL_BASE/translate-en_ja-1_1.argosmodel" 120470284 /tmp/argosmodel-en_ja.argosmodel &
+dl4 "$URL_BASE/translate-zh_en-1_9.argosmodel" 74481402 /tmp/argosmodel-zh_en.argosmodel &
+P0=$!
+dl4 "$URL_BASE/translate-en_zh-1_9.argosmodel" 70743021 /tmp/argosmodel-en_zh.argosmodel &
 P1=$!
-dl4 "$URL_BASE/translate-en_ko-1_1.argosmodel" 120789009 /tmp/argosmodel-en_ko.argosmodel &
+dl4 "$URL_BASE/translate-en_ja-1_1.argosmodel" 120470284 /tmp/argosmodel-en_ja.argosmodel &
 P2=$!
-wait $P1 $P2 2>/dev/null
+dl4 "$URL_BASE/translate-en_ko-1_1.argosmodel" 120789009 /tmp/argosmodel-en_ko.argosmodel &
+P3=$!
+wait $P0 $P1 $P2 $P3 2>/dev/null
 echo "=== DL4 COMPLETE ==="
