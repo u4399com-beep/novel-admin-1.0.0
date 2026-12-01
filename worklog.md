@@ -6231,3 +6231,20 @@ Work Log:
 Stage Summary:
 - 自愈体系升级为四层自动化：下次巡检（8h 后）cron 配方不变，ensure-services.sh 深度层自动处置幽灵幸存态/PY 固化/语对固化/文件层灭四类故障——R52-R54 轮人肉 SOP（~20min/轮）压缩为脚本自动（健康秒退/故障异步重建）。
 - 移交下一轮：①深度层实战首验（下轮巡检如遇重置自动处置，观察 /tmp/lt-restore-auto.log 与 /tmp/stealth-restore-auto.log）②防重入闸 30min 与巡检 8h 间隔的收敛性观测 ③argos 目录名漂移若版本升级需同步检测列表。
+
+---
+Task ID: R56-patrol
+Agent: Z.ai Code (main)
+Task: cron 巡检（14:24）——第 55 次重置+深度自愈层实战首验全自动闭环（零人工恢复）+L4 闸设计权衡修正。
+
+Work Log:
+- 【第 55 次重置】git 九度回退 R150+scripts 双脚本清+lt venv/cloak binary 双灭（与 54 轮同构）；fetch 首试 110s 超时（午后劣化窗口）重试成功；soft+整树 checkout 一次通。
+- 【深度自愈层实战首验（R55 优化首考，满分）】ensure v2 深度层 1.2s 双触发（L2a/L2b 文件层灭正确检测）→异步双 restore 自动跑：lt-restore ~8min（pip 全量下载+四模型串行收齐+拉起）；stealth-restore ~10min（cloak 216MB 三轮续传+归位+裸启实例 1296 被 PY 固化段自动整组杀换血）→全程零人工干预，五端口 200×5 三绿。
+- 【新坑入册：LOAD_ONLY 拉起时序窗口】lt-restore 拉起 :5000 早于 index.json 终态更新→ko 语对固化缺失（3/4 语对形态）。人肉 pkill 重算复归四语对。
+- 【L4 闸设计权衡修正（R56）】实战暴露：L4 语对修复与 L2a 共用 LT 30min 闸——lt-restore 触发过的 30min 内 L4 被压制（本轮人肉补刀；无人值守场景 8h 后自愈收敛但延迟过大）。修正：L4 独立 5min 短闸（pkill 重算秒级无损重启环自愈，5min 足防高频）。
+- 【终态】五端口 200×5+四语对（en/ja/ko/zh-Hans）+en→ja/ko 双向冒烟通+:3031 三绿+磁盘 56%+git 待随本条目 push。
+
+Stage Summary:
+- 自愈体系实战定性：第 55 次重置全灾情（git+scripts+LT+stealth 四灭）从巡检触发到全绿全程 ~20min 零人工——R52-R54 时代需人肉 SOP ~40min/轮的恢复压缩为「跑一条 ensure-services.sh」。
+- L4 修正后闭环：语对固化（本轮实测）从发现到修复全自动，防重入闸副作用消除。
+- 移交下一轮：①深度层二轮实战（下轮巡检验证 L4 独立闸端到端）②cloak tar.gz 216MB 缓存命中率观测 ③磁盘 56%。

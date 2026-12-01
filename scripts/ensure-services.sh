@@ -139,7 +139,9 @@ if [ -x "$LT_BIN" ]; then
       case "$llangs" in
         *"$code"*) : ;;
         *)
-          if restorable "$LT_ST_FLAG"; then
+          # R56：独立 5min 短闸（不复用 LT 30min 闸——lt-restore 触发过的 30min 内会压制
+          # 语对修复，R55 实战首验暴露；pkill 重算是秒级无损动作重启环自愈，5min 足够防高频）
+          if restorable "${LT_ST_FLAG}.l4"; then
             echo "[ensure-deep] LT 语对固化缺失（$code）→ pkill 触发重启环重算"
             pkill -f 'venv/bin/libretranslate' 2>/dev/null; sleep 1
             pkill -f 'libretranslate' 2>/dev/null
