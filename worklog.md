@@ -6299,3 +6299,21 @@ Work Log:
 Stage Summary:
 - 自愈体系连续两轮实战（55/57 次重置）全自动收敛，零人工干预常态化。
 - 移交下一轮：①2569 脏章 Phase 2 接管填充观测 ②规则 35-38 灭失待令 ③正文批量填充专项（若需提速另立项）。
+
+---
+Task ID: R59-latestblock
+Agent: Z.ai Code (main)
+Task: 用户报告「章节目录混入源站最新更新块（第12166章开头）」——全量在库规则巡检 + 引擎双根修 + 规则加固 + 7 本存量手术清零。
+
+Work Log:
+- 【巡检】scripts/probe-latestblock-r59.py 固化（20 启用规则逐站实测书页 DOM，模拟 splitAlternatives 选链语义）：4 条规则存在最新块形态——rule13 huangjinwu（异 URL 12 条块）/rule14 ggd66（同 URL 12 条）/rule32,34 biqiuge8（同 URL 6 条，本次 bug 书）；库内扫描另揪出 7 本存量中招：1152/1153（biqiuge8 同 URL 块）、1006/1096（ixdzs8 API 倒序 20 章）、239/540/581（5165 乱序/块）。
+- 【根修①去重先于截断】extract.go extractChapterRefs 旧 sliceSel(maxChapterRefs) 在 URL 去重前按 DOM 序截断 → 全集尾部未被迭代 → 「后现者胜」去重永不触发 → 最新块残留头部（biqiuge8 .listmain 单 dl 双 dt 实测 12166 章：目录以第12166~12161章开头 + 尾部 2560+ 章截丢）。新语义全量迭代：同 URL 顶替照常（含超限后）、新条目达 10000 上限不追加（refs 总量守恒，对齐 worker MAX_CHAPTERS_PER_BOOK）。
+- 【根修②API 目录排序】extractBookBudgeted 的 chapterListApi refs 旧逻辑直接采用不排序（ixdzs8 clist 倒序响应 → novel1006/1096 各 20 章倒序入库实证）；补 sortChapterRefsByNo 同语义守卫（解析率 ≥80% 且无重号才启用，正常升序 API 零实害）。
+- 【规则加固】rule13 bookRule.excludeSelector = div.detail-section:has(h2:contains(最新章节)) ul.chapter-list——该站 3 个同名 .chapter-list 容器且两个目录 ul 的 id 同为 chapterList（站方模板 bug），仅前置 h2 文本可区分；:has+:contains 经 cascadia 1.3 实测精准命中 12 条最新块。运行时库 API PUT + seed.json 双落（R96 防回退惯例）。
+- 【存量手术】chapterorder 保守闸对个案正确拒动（1006/1096 站方重号 5%>dupNoiseRatio 3%、239 头块后仍有乱序、581 仅 6 章<NUMBERED_MIN）——不放松历经 R86/R124 校准的闸门，python 两阶段负数改号按（编号,原序）稳定重编 7 本（重复号按原序、未编号锚定、零删行零丢正文，备份 /tmp/r59_resort_backup.json）：全库头部倒序块扫描清零，1152/1153 最新块自然沉尾（idx1=第1章 林轩、idx10000=第12166章 魔尊之怒）。
+- 【验证】scraper-go/backend-go 全量测试套 + go vet 双绿（新增 audit_r59_test.go 三用例锁定：超限顶替/上限守恒/API 排序/exclude 形态）；引擎端到端 /api/test biqiuge8：chapters=10000、dup urls=0、头=第1章、尾=第12164~12166章正位；agent-browser 可视验证 /book/1152/toc 桌面（4 列正序）+移动（单列正序）渲染、console 零错误。
+- 【记录】maxChapterRefs=MAX_CHAPTERS_PER_BOOK=10000 双上限保持设计对齐不动：12166 章超长书尾部 ~2166 章仍受上限截断，若需完整收录另立项提上限；ixdzs8 站当前 403（直连/curl-imp/proxy 全失效）→ API 分页补全（现仅 20 条/页）待站点可抓时专项。
+
+Stage Summary:
+- 「最新更新块混入」家族三通道根治：HTML 同 URL（去重先于截断）、HTML 异 URL（excludeSelector 加固）、JSON API 倒序（编号排序）；存量 7 本手术清零，全库扫描零头部倒序块。
+- 移交下一轮：①ixdzs8 站点恢复后 API 分页补全（1006/1096 全本缺失仅存最新 20 章）②10000 上限是否放宽决策（12166 章书尾部截断）③规则 35-38 灭失处置仍待令。

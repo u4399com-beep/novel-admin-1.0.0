@@ -588,7 +588,18 @@ func extractChapterRefs(doc *goquery.Document, rule map[string]string, baseURL s
                 selfURLNoHash = stripHash(selfURL)
         }
         if linkEls != nil {
-                sliceSel(linkEls, maxChapterRefs).Each(func(_ int, a *goquery.Selection) {
+                // R59（去重先于截断）：源站「最新更新块(新→旧) + 全集(旧→新)」同页双段形态
+                // （biqiuge8 .listmain 单 dl 双 dt 实测《林轩逆剑狂神》12166 章：最新块 6 条在前，
+                // 全集尾部含同 URL 章节）。旧逻辑 sliceSel(maxChapterRefs) 在去重前按 DOM 序截断，
+                // 全集尾部 ≥10000 条未被迭代 → 「后现者胜」去重永不触发 → 最新块残留在目录头部
+                // （用户报告：目录以第12166~12161章开头，尾部 2560+ 章被截丢）。
+                // 新语义：全量迭代——
+                //   同 URL 重复照常顶替（后现者胜，含超限后）；
+                //   新条目达上限后不再追加（refs 总量仍 ≤maxChapterRefs，与 worker
+                //   MAX_CHAPTERS_PER_BOOK 同口径）；超限后丢弃的仅是「从未见过的 URL」，
+                //   与旧版丢弃行为等价，唯一差别是去重完整生效。
+                // 成本：goquery Each 纯内存遍历 O(n)，12597 锚实测毫秒级。
+                linkEls.Each(func(_ int, a *goquery.Selection) {
                         title := ""
                         if usedRule {
                                 if cts, ok := rule["chapterTitleSelector"]; ok && cts != "" {
@@ -623,7 +634,12 @@ func extractChapterRefs(doc *goquery.Document, rule map[string]string, baseURL s
                                 return // 跳过指向当前页的自链接（含锚点变体）
                         }
                         key := stripHash(url) // 去重忽略锚点，避免同章多锚点重复
-                        if prevIdx, exists := seen[key]; exists {
+                        prevIdx, dup := seen[key]
+                        // R59 超限守卫：已达上限且非重复 → 丢弃；同 URL 顶替不受影响（先删后加，总量不变）
+                        if !dup && len(refs) >= maxChapterRefs {
+                                return
+                        }
+                        if dup {
                                 // 同 URL 重复：后出现者胜（更可能来自真实目录列表），原位删除后按当前 DOM 顺序追加
                                 refs = append(refs[:prevIdx], refs[prevIdx+1:]...)
                                 for k, idx := range seen {
@@ -724,6 +740,12 @@ func extractBookBudgeted(doc *goquery.Document, rule map[string]string, baseURL 
                         *warnings = append(*warnings, "chapterListApi 配置无效："+cfgErr)
                 } else {
                         apiRefs := extractJsonTocBudgeted(root, cfg, baseURL, warnings, tocRemainingMs)
+                        // R59：API 目录同走编号排序——ixdzs8 clist POST 响应实测「最新章在前」倒序返回
+                        // （库内 novel 1006/1096 各 20 章倒序入库实证：第1012章→…→第993章）。
+                        // 旧逻辑 apiRefs 直接采用（orderField 只服务 {order} URL 模板不参与排序），
+                        // 目录以最新章开头。与 HTML 通道同语义：解析率 ≥80% 且无重复编号才启用，
+                        // 不满足守卫时原样返回（正常升序 API 零实害）。
+                        apiRefs = sortChapterRefsByNo(apiRefs)
                         if len(apiRefs) > len(chapters) {
                                 *warnings = append(*warnings, "chapterListApi：JSON 目录 "+strconv.Itoa(len(apiRefs))+" 条优于书页内嵌 "+strconv.Itoa(len(chapters))+" 条，已采用")
                                 chapters = apiRefs
