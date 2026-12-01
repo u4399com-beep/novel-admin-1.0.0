@@ -6268,3 +6268,19 @@ Work Log:
 Stage Summary:
 - 9/9 台账项闭环或定级：4 项闭环（自愈体系/闸验证/幽灵态三坑/通道对策）、3 项量化存证（填充率/窗口态/缓存决策）、1 项根因定级（wordCount=填充率衍生）、1 项灭失登记待令（规则 35-38 重建）。
 - 唯一待用户决策项：R183 四站规则（35-38）随 DB 快照回滚灭失——是否专项重建。
+
+---
+Task ID: R57-handover
+Agent: Z.ai Code (main)
+Task: 全量移交项清账（与并行会话 R57-ledger 台账互补的实质修复轮）——代码根修+数据清洗双落地。
+
+Work Log:
+- 【A: argos 检测 glob 化（R55 移交③）】ensure-services.sh L2a 检测列表硬编码版本号改为 pair 级 glob（lt_pair_missing：短码 en_ja 或全名 translate-xx-* 任一命中即过）——模型升级版本号漂移免疫；健康态零触发验证过。
+- 【B: L4 闸实现修正+单测（R56 移交①）】走查发现 R56 注释称 5min 短闸但 restorable 仍 1800s——参数化 gate（L4 传 300）+四用例单测全过（无 flag 放行/新鲜拦截/过期放行/默认 30min 拦截）。
+- 【C: 状态读数】书目 885/规则 25 启用 20/任务 16 running+4 paused/翻译 llmCalls=0 零燃烧 cacheSize=2000/sto55 已从规则清单消失（R191 追踪销账）。
+- 【D: 脏章清洗根修（R190 复验衍生）】72.1 万章 content 全空=设计内渐进态（E26 list 只建骨架，正文 Phase 2 渐进填充）；single 正文通道端到端验证通（task 21 success）；发现历史遗留脏态 2569 章「wordCount>0 且 content 空」被 filledTitles（仅看 wc>0）误判已填充永久跳过——骨架入库现行代码写 wc=0 正确，脏态为旧版本遗留 → UPDATE wordCount=0 归队待填充（残留 0），Phase 2 自愈接管。
+- 【E: 并行会话协同】与 R57-ledger 撞车——ledger 轮做台账定级（9/9 项），本轮做实质修复（glob/闸/清洗），worklog 双条目合并保留，ensure-services.sh 无冲突。
+
+Stage Summary:
+- 移交项清账双轮闭环：ledger（观测/定级/存证）+handover（根修/清洗/销账）互补成完整清偿。
+- 移交下一轮：①L4 独立闸实战首验 ②2569 章被 Phase 2 接管填充观测 ③规则 35-38 灭失（ledger 轮登记）待令处置。

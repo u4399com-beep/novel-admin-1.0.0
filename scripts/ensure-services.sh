@@ -79,8 +79,9 @@ fi
 # 脚本+防重入闸（30min），不阻塞本脚本；被杀风险由巡检 8h 节奏兜底收敛。
 LT_ST_FLAG=/tmp/deep-restore-lt.flag
 ST_ST_FLAG=/tmp/deep-restore-st.flag
-restorable() { # restorable <flagfile>：30min 防重入闸
-  [ -f "$1" ] && [ $(( $(date +%s) - $(stat -c %Y "$1" 2>/dev/null || echo 0) )) -lt 1800 ] && return 1
+restorable() { # restorable <flagfile> [gate_s=1800]：防重入闸（R56：L4 传 300 短闸）
+  local gate="${2:-1800}"
+  [ -f "$1" ] && [ $(( $(date +%s) - $(stat -c %Y "$1" 2>/dev/null || echo 0) )) -lt "$gate" ] && return 1
   touch "$1" 2>/dev/null; return 0
 }
 
@@ -89,8 +90,15 @@ LT_BIN="$ROOT/mini-services/libretranslate/venv/bin/libretranslate"
 LT_MODELS="$HOME/.local/share/argos-translate/packages"
 lt_missing=0
 [ -x "$LT_BIN" ] || lt_missing=1
-for m in translate-zh_en-1_9 translate-en_zh-1_9 en_ja en_ko; do  # 1_1 版模型装后目录名=短码形态（R55 实证）
-  [ -d "$LT_MODELS/$m" ] || lt_missing=1
+lt_pair_missing() { # R57：pair 级 glob 检测，版本号漂移免疫（R55 坑：1_9 版装后目录=全名形态
+  # translate-xx_yy-1_9，1_1 版=短码形态 xx_yy——硬编码版本号会随模型升级误报）
+  local p="$1"
+  [ -d "$LT_MODELS/$p" ] && return 1
+  ls -d "$LT_MODELS/translate-$p"-* >/dev/null 2>&1 && return 1
+  return 0
+}
+for p in zh_en en_zh en_ja en_ko; do
+  lt_pair_missing "$p" && lt_missing=1
 done
 if [ "$lt_missing" = "1" ] && restorable "$LT_ST_FLAG"; then
   echo "[ensure-deep] LT 文件层缺失（venv/模型）→ 异步 lt-restore-r48"
@@ -139,9 +147,9 @@ if [ -x "$LT_BIN" ]; then
       case "$llangs" in
         *"$code"*) : ;;
         *)
-          # R56：独立 5min 短闸（不复用 LT 30min 闸——lt-restore 触发过的 30min 内会压制
+          # R56/R57：独立 5min 短闸（不复用 LT 30min 闸——lt-restore 触发过的 30min 内会压制
           # 语对修复，R55 实战首验暴露；pkill 重算是秒级无损动作重启环自愈，5min 足够防高频）
-          if restorable "${LT_ST_FLAG}.l4"; then
+          if restorable "${LT_ST_FLAG}.l4" 300; then
             echo "[ensure-deep] LT 语对固化缺失（$code）→ pkill 触发重启环重算"
             pkill -f 'venv/bin/libretranslate' 2>/dev/null; sleep 1
             pkill -f 'libretranslate' 2>/dev/null
