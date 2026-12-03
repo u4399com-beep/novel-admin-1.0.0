@@ -169,13 +169,16 @@ func TestBrowserWaitAppliedContract(t *testing.T) {
 
 // TestChallengeStormSkip R120c（挑战风暴预算保护）：
 // ①阈值前（0/1 次挑战失败）不跳过；②≥2 次后纯 HTTP 层跳过（后序有重渲染层）；
-// ③后序无重渲染层时不跳过（保留覆盖）；④iv8/cloak/browser 层永不跳过。
+// ③后序无重渲染层时不跳过（保留覆盖）；④iv8/cloak/browser 层永不跳过；
+// ⑤R61 curl 指纹族豁免：curl-impersonate/fetch-curl 风暴期仍放行（指纹分拣型
+// WAF 唯一赢面车道，跳过=死锁），fetch-mobile 对照仍跳过。
 func TestChallengeStormSkip(t *testing.T) {
-	// 默认全链：fetch-browser/fetch-curl/fetch-ua-rotate/fetch-mobile/fetch-spider
+	// 默认全链：fetch-browser/fetch-ua-rotate/fetch-mobile/fetch-curl
 	// 等属 HTTP 层，fetch-iv8/fetch-cloak/browser 属重渲染层
-	order := mkOrder(t, "fetch-browser", "fetch-ua-rotate", "fetch-curl", "fetch-iv8", "fetch-cloak", "browser")
+	// R61：fetch-mobile 在 fetch-curl 之前作「后续 HTTP 层仍跳过」对照（curl 族已豁免）
+	order := mkOrder(t, "fetch-browser", "fetch-ua-rotate", "fetch-mobile", "fetch-curl", "fetch-iv8", "fetch-cloak", "browser")
 	uaRotate, _ := strategyByName("fetch-ua-rotate")
-	curl, _ := strategyByName("fetch-curl")
+	mobile, _ := strategyByName("fetch-mobile")
 	iv8, _ := strategyByName("fetch-iv8")
 	cloak, _ := strategyByName("fetch-cloak")
 
@@ -188,13 +191,13 @@ func TestChallengeStormSkip(t *testing.T) {
 	if !shouldSkipHTTPOnChallengeStorm(2, uaRotate.tier, order, 1) {
 		t.Fatalf("2 次挑战失败后 HTTP 层应跳过（后序有 iv8/cloak/browser 接管）")
 	}
-	if !shouldSkipHTTPOnChallengeStorm(5, curl.tier, order, 2) {
-		t.Fatalf("挑战风暴持续期后续 HTTP 层策略应继续跳过")
+	if !shouldSkipHTTPOnChallengeStorm(5, mobile.tier, order, 2) {
+		t.Fatalf("挑战风暴持续期后续 HTTP 层策略应继续跳过（fetch-mobile 对照）")
 	}
-	if shouldSkipHTTPOnChallengeStorm(5, iv8.tier, order, 3) {
+	if shouldSkipHTTPOnChallengeStorm(5, iv8.tier, order, 4) {
 		t.Fatalf("iv8 轻执行层不得被跳过")
 	}
-	if shouldSkipHTTPOnChallengeStorm(5, cloak.tier, order, 4) {
+	if shouldSkipHTTPOnChallengeStorm(5, cloak.tier, order, 5) {
 		t.Fatalf("重渲染层不得被跳过")
 	}
 	// 后序无重渲染层：跳过无收益，照旧尝试
@@ -202,5 +205,20 @@ func TestChallengeStormSkip(t *testing.T) {
 	ua2, _ := strategyByName("fetch-ua-rotate")
 	if shouldSkipHTTPOnChallengeStorm(5, ua2.tier, httpOnly, 1) {
 		t.Fatalf("后序无重渲染层时不得跳过（保留覆盖）")
+	}
+
+	// R61（curl 指纹族豁免）：风暴期 curl-impersonate/fetch-curl 仍放行——
+	// 指纹分拣型 WAF（101kks CF Bot Fight）唯一赢面车道，跳过=永不成功死锁
+	order61 := mkOrder(t, "fetch-browser", "fetch-ua-rotate", "fetch-mobile", "curl-impersonate", "fetch-curl", "fetch-iv8", "fetch-cloak", "browser")
+	curlImp, _ := strategyByName("curl-impersonate")
+	curlF, _ := strategyByName("fetch-curl")
+	if shouldSkipHTTPOnChallengeStorm(5, curlImp.tier, order61, 3) {
+		t.Fatalf("R61: curl-impersonate 风暴期不得跳过（指纹分拣唯一赢面车道）")
+	}
+	if shouldSkipHTTPOnChallengeStorm(5, curlF.tier, order61, 4) {
+		t.Fatalf("R61: fetch-curl 风暴期不得跳过（诚实 OpenSSL 指纹车道）")
+	}
+	if !shouldSkipHTTPOnChallengeStorm(5, mobile.tier, order61, 2) {
+		t.Fatalf("R61 对照: fetch-mobile 风暴期仍应跳过（非指纹族语义不变）")
 	}
 }

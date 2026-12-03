@@ -278,9 +278,64 @@ def _cloak_launch(proxy: str, user_agent: str):
     return _cb.launch(**kwargs)
 
 
+def _click_turnstile(page) -> bool:
+    """R194①：交互式 turnstile 破解——纯轮询永不放行的 CF 托管挑战升级形态
+    （challenges.cloudflare.com/…/turnstile iframe 300×65 checkbox，页内含
+    display:none 的「Verification successful」块）。定位 iframe → bounding box →
+    拟人轨迹（move/move/click）点击 checkbox 位（box.x+22, y+height/2，实测位）。
+    异常全吞（iframe 未渲染/跨域框不可达/页面切换均静默，返回 False 由调用方按
+    节奏重试）。"""
+    try:
+        for f in page.frames:
+            try:
+                fu = (f.url or "").lower()
+            except Exception:
+                continue
+            if "challenges.cloudflare.com" not in fu or "turnstile" not in fu:
+                continue
+            try:
+                el = f.frame_element()
+                box = el.bounding_box() if el is not None else None
+            except Exception:
+                continue
+            if not box or not box.get("width") or box["width"] < 10:
+                continue
+            x = box["x"] + 22
+            y = box["y"] + box["height"] / 2.0
+            try:
+                page.mouse.move(max(0, x - 60), max(0, y - 30))
+                page.mouse.move(x, y)
+                page.mouse.click(x, y)
+                return True
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return False
+
+
+def _orphan_self_defense() -> None:
+    """R194a④c：子进程孤儿自卫线程——SIGTERM 重启把在途 spawn 子进程收养为孤儿
+    （PPID=1）后各拖 chromium ~500MB 永久泄漏（janitor 全局扫描可回收，但自卫线程
+    让孤儿秒级自尽，泄漏窗口收敛到 3s）。3s 探测 ppid，孤儿化即 os._exit(1)。"""
+    def _watch():
+        while True:
+            try:
+                time.sleep(3.0)
+                if os.getppid() == 1:
+                    os._exit(1)
+            except Exception:
+                os._exit(1)
+    try:
+        threading.Thread(target=_watch, daemon=True).start()
+    except Exception:
+        pass
+
+
 def _cloak_child_main(url: str, timeout_s: float, proxy: str, user_agent: str,
                       networkidle_ms: int, initial_cookies: list, out_q,
-                      wait_selector: str = "", ws_timeout_ms: int = 15000) -> None:
+                      wait_selector: str = "", ws_timeout_ms: int = 15000,
+                      spawn_t0=None) -> None:
     """子进程入口：launch → page 生命周期 → 结果入队 → 进程自然退出。
     R110 cookie 回传/R111 context 级清理/R116-2 大页护栏语义全保留。
     R120 waitSelector（遗留①）：JS 慢渲染站的「关键选择器」等待——
@@ -289,8 +344,13 @@ def _cloak_child_main(url: str, timeout_s: float, proxy: str, user_agent: str,
       ②未命中再走 networkidle+挑战轮询既有路径，收尾补一次短等待（挑战放行后
         SPA 才开始拉数据的形态：rank 列表在 networkidle 后 2-10s 才渲染）；
       ③全程超时不失败（页面照常返回），waitSelectorFound 布尔随响应透出供调用方
-        判定空壳——「200 空壳抢跑」从静默假成功变为可观测、可被链层继续复核。"""
+        判定空壳——「200 空壳抢跑」从静默假成功变为可观测、可被链层继续复核。
+    R194/R194a：spawn 纪元透传（挑战轮询预算按真实墙钟推导）+ 交互式 turnstile
+    点击 + goto 帽 18s 超时不失败 + 收尾段墙钟守卫 + 孤儿自卫线程。"""
     t0 = time.time()
+    if spawn_t0 is None:
+        spawn_t0 = t0  # 兼容直调：无纪元时回退子进程自身起点（旧语义）
+    _orphan_self_defense()
     ws = (wait_selector or "").strip()
     ws_ms = max(2000, min(int(ws_timeout_ms or 15000), 30000))
     try:
@@ -319,7 +379,16 @@ def _cloak_child_main(url: str, timeout_s: float, proxy: str, user_agent: str,
                 page.context.add_cookies(initial_cookies)
             except Exception:
                 pass
-        resp = page.goto(url, timeout=int(timeout_s * 1000), wait_until="domcontentloaded")
+        # R194a②：goto 帽 18s——挑战页重载链（?__cf_chl_rt_tk 跳转/reload）偶发卡
+        # DCL，旧实现 goto 挂满 payload 全额烧穿整链（49-52s hard-timeout/
+        # cloak-render-failed 双形态实证）；帽后超时不失败（页面对象仍可用，照常进
+        # 轮询环，状态取 _nav_log）。
+        goto_ms = min(int(timeout_s * 1000), 18_000)
+        resp = None
+        try:
+            resp = page.goto(url, timeout=goto_ms, wait_until="domcontentloaded")
+        except Exception:
+            resp = None
         ws_found = False
         # R120①：关键选择器优先等待（挑战壳不用等——选择器永远不会出现在盾页上）
         if ws and not _looks_like_challenge(page.content()):
@@ -334,20 +403,54 @@ def _cloak_child_main(url: str, timeout_s: float, proxy: str, user_agent: str,
             except Exception:
                 pass  # 超时不算失败（与原语义一致）
         html = page.content()
-        # R119：挑战页完成等待——CF 等盾页 domcontentloaded+networkidle 常早于挑战
-        # JS 跑完（初始 403 即返回），旧路径此时取 content 只拿到挑战页壳。检测到
-        # 挑战特征后轮询等待其消失（页面自动刷新跳转/放行），上限 20s。
-        for _ in range(10):
-            if not _looks_like_challenge(html) or len(html) > 100_000:
-                break
+        # R119/R194：挑战页完成等待——CF 等盾页 domcontentloaded+networkidle 常早于
+        # 挑战 JS 跑完（初始 403 即返回），旧路径此时取 content 只拿到挑战页壳。
+        # R194 预算化轮询：预算 = timeout_s − spawn 纪元以来真实墙钟（R194a①：含
+        # spawn 重导入 ~5-8s + launch + goto 段，不再漏计）− 3s 收尾余量，上钳 70s；
+        # 墙钟耗尽（<2s）不再轮询——父窗（引擎 payload+5s）即将关闭，硬撑只会
+        # hard-timeout。R194①：环内拟人点击 turnstile（纯轮询永不放行的交互挑战
+        # 形态），节奏 R194a 调优=首点 3.5s/间隔 7s/上限 8 次；CHALLENGE_CLICK=0 关。
+        poll_budget = timeout_s - (time.time() - spawn_t0) - 3.0
+        if poll_budget > 70.0:
+            poll_budget = 70.0
+        poll_deadline = time.time() + max(0.0, poll_budget)
+        click_enabled = os.environ.get("CHALLENGE_CLICK", "1") != "0"
+        next_click_at = time.time() + 3.5
+        clicks = 0
+        while _looks_like_challenge(html) and len(html) <= 100_000 and time.time() < poll_deadline:
+            if click_enabled and clicks < 8 and time.time() >= next_click_at:
+                if _click_turnstile(page):
+                    clicks += 1
+                next_click_at = time.time() + 7.0
             try:
-                page.wait_for_timeout(2000)
+                page.wait_for_timeout(1000)
                 html = page.content()
             except Exception:
-                break
+                # R194③：挑战自转期 content() 抛 navigating（放行前夜）不再 break——
+                # 旧实现在放行前最后一刻弃坑；沉睡 1s 重读
+                time.sleep(1.0)
+                try:
+                    html = page.content()
+                except Exception:
+                    pass
+        # R194④：放行后 <2000B 过渡文档兑底重读 ≤3 次（实测无 waitSelector 时抓到
+        # 1157B 200 空壳——放行瞬间 document 尚未换新）。R194a③：墙钟守卫（余量
+        # >5s 才执行收尾段）。
+        if (spawn_t0 + timeout_s - time.time() > 5.0
+                and not _looks_like_challenge(html) and len(html) < 2000):
+            for _ in range(3):
+                try:
+                    page.wait_for_timeout(1000)
+                    html = page.content()
+                except Exception:
+                    pass
+                if len(html) >= 2000:
+                    break
         # R120③：收尾补等待——挑战轮询放行/SPA 拉数据后再给关键选择器一次机会
-        #（短窗 2.5s；仍未命中不强等，html 照常返回 + waitSelectorFound=false）
-        if ws and not ws_found and not _looks_like_challenge(html):
+        #（短窗 2.5s；仍未命中不强等，html 照常返回 + waitSelectorFound=false）。
+        # R194a③：收尾段墙钟守卫同上（余量 >5s 才执行）。
+        if (ws and not ws_found and not _looks_like_challenge(html)
+                and spawn_t0 + timeout_s - time.time() > 5.0):
             try:
                 page.wait_for_selector(ws, timeout=2500, state="attached")
                 ws_found = True
@@ -655,9 +758,10 @@ def cloak_fetch(url: str, timeout_ms: int, proxy: str, user_agent: str,
     try:
         ctx = _mp.get_context("spawn")
         out_q = ctx.Queue()
+        spawn_t0 = time.time()  # R194a①：spawn 纪元——子进程挑战轮询预算按真实墙钟推导（重导入段不漏计）
         proc = ctx.Process(target=_cloak_child_main,
                            args=(url, timeout_s, proxy, user_agent, nid_ms,
-                                 initial_cookies, out_q, ws, ws_timeout_ms),
+                                 initial_cookies, out_q, ws, ws_timeout_ms, spawn_t0),
                            daemon=True)
         proc.start()
         try:

@@ -495,6 +495,20 @@ func fetchPage(rawURL string, opts fetchPageOptions) fetchPageResult {
 			if remaining-500 < effTimeout {
 				effTimeout = remaining - 500
 			}
+			// R194（cloak 点击周期地板）：交互式 turnstile 站（pilishuwu 实证）点击放行需
+			// ~20-50s，默认 20s payload 会在点击周期中途被侧车客户端掐断（payload+5s 形态）
+			// ——fetch-cloak 车道 payload 地板 min(50s, remaining-500)：50s+5s 侧车余量仍在
+			// chainBudgetMS=55s 与 backend ENGINE_TIMEOUT_MS=60s 内，地板被 remaining 钳制
+			// 不越调用方总预算。
+			if strat.name == "fetch-cloak" {
+				cloakFloor := int64(50_000)
+				if remaining-500 < cloakFloor {
+					cloakFloor = remaining - 500
+				}
+				if cloakFloor > effTimeout {
+					effTimeout = cloakFloor
+				}
+			}
 			// Task 34 (P3-24): 旧版 effTimeout<1000 兜底是死分支——入口已保证 remaining≥1500，
 			// remaining-500≥1000，钳制永不触发。删除。
 			s0 := nowMs()
@@ -814,13 +828,26 @@ func tierName(tier int) string {
 	}
 }
 
+// isCurlFingerprintLane R61（指纹分拣型 WAF 豁免）：curl-impersonate/fetch-curl 是
+// 「TLS/JA3 指纹分拣」型 WAF（101kks CF Bot Fight 实证）的唯一赢面车道——挑战页
+// 按指纹放行诚实 curl 客户端。挑战风暴跳层对它们形成死锁（风暴→跳过→指纹车道
+// 永不尝试→永不成功→亲和永不形成），故风暴期仍放行这两条车道（成本≈真风暴站
+// 多付两策略各一次尝试 ~2-4s，55s 预算内可承受）。
+func isCurlFingerprintLane(name string) bool {
+	return name == "curl-impersonate" || name == "fetch-curl"
+}
+
 // shouldSkipHTTPOnChallengeStorm R120c（挑战风暴预算保护）判定：链内已有 ≥2 个策略
 // 命中挑战页而失败、当前策略属纯 HTTP 层、且后序仍保有重渲染层策略（iv8+）时，
 // 跳过当前策略——同指纹族 HTTP 请求对已确认的挑战页只会继续 403，继续尝试纯属
 // 白烧链预算并挤占 cloak/browser 的兜底窗口。challengeFails 阈值取 2（首个挑战
-// 命中可能是单策略指纹问题，第二个确认站点级挑战风暴）。
+// 命中可能是单策略指纹问题，第二个确认站点级挑战风暴）。R61：curl 指纹族豁免
+// （isCurlFingerprintLane 死锁防护）。
 func shouldSkipHTTPOnChallengeStorm(challengeFails int, tier int, order []strategyDef, si int) bool {
 	if challengeFails < 2 || tier != tierStrategyHTTP {
+		return false
+	}
+	if isCurlFingerprintLane(order[si].name) {
 		return false
 	}
 	for j := si + 1; j < len(order); j++ {

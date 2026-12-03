@@ -46,7 +46,15 @@ func sidecarStrategyRun(kind, targetURL string, timeoutMs int64, ctx *strategyRu
 
 	s0 := nowMs()
 	// 侧车统一使用引擎进程级保鲜 Chrome UA（与 browser 桥接车道同款 UA 派生口径）
+	// R194（cloak 车道停注伪造 UA）：cloak 背后是真实 chromium 146，注入引擎随机
+	// Chrome/147-154 UA → navigator.userAgent 与 UA-CH 客户端提示不一致，被
+	// turnstile 判伪装拒绝（pilishuwu A/B 实锤：无覆盖 200/75KB、覆盖 403 冻结）
+	// ——cloak 车道不传 UA（sidecarCloakFetch 空 ua 即不注入 userAgent），iv8 无
+	// 真实浏览器维持 chromeUA。
 	ua := chromeUA
+	if kind == "cloak" {
+		ua = ""
+	}
 
 	if kind == "cloak" {
 		resp, err := sidecarCloakFetch(targetURL, remaining, ctx.proxy, ua, ctx.waitSelector)

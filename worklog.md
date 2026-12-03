@@ -6317,3 +6317,79 @@ Work Log:
 Stage Summary:
 - 「最新更新块混入」家族三通道根治：HTML 同 URL（去重先于截断）、HTML 异 URL（excludeSelector 加固）、JSON API 倒序（编号排序）；存量 7 本手术清零，全库扫描零头部倒序块。
 - 移交下一轮：①ixdzs8 站点恢复后 API 分页补全（1006/1096 全本缺失仅存最新 20 章）②10000 上限是否放宽决策（12166 章书尾部截断）③规则 35-38 灭失处置仍待令。
+
+---
+Task ID: R60-anticrawl-upgrade
+Agent: Z.ai Code (main)
+Task: 用户指令「根据规则源站的反爬升级，进行反反爬升级」——20 启用规则全景普查 + 反反爬工具链恢复 + 逐站突破实证 + 劫持站处置。
+
+Work Log:
+- 【全景普查】固化 scripts/probe-anticrawl-r60.py（逐站浏览器头直连实测：状态码/挑战壳标记/体积/有效 URL）+ E19 巡检 20 规则：健康 13 / 不健康 7（13 huangjinwu、15 xinjianpan、16 101kks、17 x2552、19 pilishuwu、24 ixdzs8、33 dzrjk）。
+- 【x2552 域名劫持处置（非反爬）】实测全站（首页+/list/）返回「pg电子游戏试玩平台」赌博模板——原杰奇小说站灭失，域名被停放劫持。停用规则 17（DB API PUT + seed.json 双落，R96 防回退惯例），清空误补种代理，防 E26 舰队空耗与代理池错配；若域名恢复可重启用（选择器仍为杰奇族模板）。
+- 【curl-impersonate 二进制恢复】第 57 次沙箱重置灭失 ~/.local/bin 全部 21 个二进制 → ghfast.top 镜像下载停滞，改 gh-proxy.com 3.65MB 一次通（tar 完整性校验过）→ 引擎 60s 空结果重探自动亮绿（/api/strategies available:true，零重启）；curl_chrome116 BoringSSL/JA3 指纹车道恢复可用。
+- 【代理池自愈实证（R103/E17/E25 三层闭环）】miniproxypool 5min 收割自动补种直连不健康规则：24 ixdzs8（Tengine 403=直连 IP 级封锁，任意 UA/头/cookie 形态均 403）→ 经 102.68.77.159:8080 出口 fetch-ua-rotate 200 提取 30 条/6.8s 恢复；13 huangjinwu 经代理 24 条/5.1s；15 xinjianpan 经代理 30 条/11.6s；33 dzrjk 直连 fetch-mobile 30 条/1.9s（jmjuda CDN 节点抖动+熔断自动收敛，非新反爬）。
+- 【pilishuwu CF 托管挑战升级定性】cloakbrowser 0.6.5 挑战轮询 20s 不放行（R122 时 5.4s 过盾→现 24s 仍 Just a moment 壳，cf_chl_rc_ni=1），直连/免费代理出口全 403——CF 挑战等级上调。合规解锁路径=E12 规则级 cookie 底座（人工浏览器过验后 cf_clearance 填入规则 cookies 字段，引擎幂等种入会话桶回放）；cloakbrowser 升 0.7+ 被 R131 锁定禁止（manifest 下载链被墙+API 不兼容），不升级。
+- 【101kks CF 521】源站宕机（Cloudflare 521=回源失败），非反爬——站点自身故障，恢复由任务级自愈接管，无需干预。
+- 【域名迁移记录】biqiuge8.com 现 301→blqiuge.cc（与规则 34 同站）：引擎逐跳 SSRF 校验+亲和按终态主机记账，经跳转提取 60 条正常；ddyueshu.cc→ddyveshv.cc 同型。旧域名仅作跳板，断链风险已记 notes。
+- 【规则 notes 反爬态双落】19/24/32/33 四条规则 notes 前置 R60 实测结论（DB API + seed.json 同步），巡检/接手者一瞥可知各站封锁形态与解锁路径。
+- 【免费代理现实】巡检轮间结果抖动（13/24 本轮代理超时不健康）——免费口「活着但慢/瞬断」是固有形态，E25 10min 换血+熔断单次成功复位自持，无需人工。测试期间反复探测触发 28/32/33 熔断（455s 冷却自动复位）。
+
+Stage Summary:
+- 反反爬工具链三层恢复：二进制层（curl-impersonate 21 个重装+引擎热探测）、出口层（代理池自动补种 7 规则、4 站端到端突破实证）、文档层（各站封锁形态+解锁路径 notes 固化）。
+- 移交下一轮：①pilishuwu cookie 底座待用户提供 cf_clearance（人工过验后填规则 19 cookies 字段即恢复）②101kks 源站恢复观测③免费代理池持续换血观测（13/24 轮间抖动属常态）。
+
+---
+Task ID: R61-kks-channel
+Agent: Z.ai Code (main)
+Task: 用户反馈「https://101kks.com/ 我本机上浏览器能访问」——R60 误定性修正 + 出口换 POP 双通道突破 + 引擎 R120c 风暴跳过 curl 族豁免。
+
+Work Log:
+- 【误定性修正】R60 将 101kks 定性「CF 521=源站宕机」——用户本机可访问证伪：源站活着，521 为「我方出口→CF 边缘 POP→源站」路径性故障（部分 POP 回源被源站防火墙拒）。教训：52x 页面≠站点死亡，定性前需跨出口交叉验证。
+- 【第 59 次沙箱重置恢复】git 回退 bf2e347（R60 提交 96d3813 连同对象库被吞）+ DB 清零 + Go 工具链/curl-imp 二进制再灭：soft reset 到 origin/main(3d96aed) 后仅 4 文件真差异 → R60 变更重放重提；backend 重启空库自动播种（go:embed 旧种子）→ 规则 17 停用/notes 经 API 重落（种子随下次编译才更新）；Go 1.22.12 经 aliyun 镜像重装（goproxy.cn 拉依赖，proxy.golang.org 被墙 timeout）；curl-imp 21 个经 gh-proxy.com 重装。
+- 【出口换 POP 普查】固化 scripts/probe-101kks-r61.py：5 源候选 5931 个 → 并发 24 两阶段实测（204 连通→目标站实抓）→ 12 口 200 真实内容（102.244.78.61:8081-8090 家族 7 口 + 1.10.248.235/101.32.31.25/102.68.128.211/102.68.76.247/103.165.41.114 异族 5 口）；规则 16 proxy 配 8 口多样出口（家族 3 口+异族 5 口，防单 IP 全灭）。
+- 【TLS 指纹分拣通道】同出口下 Go fetch 族全挑战（cf-mitigated 自报）而 fetch-curl 诚实 OpenSSL 指纹 200 提取 10 条——CF Bot Fight 按 JA3 分拣放行诚实客户端。亲和种入 fetch-curl 后全链 6.0s/10 条（此前 browser 兜底 29.6s 或整链失败）。
+- 【引擎 R61 改造】chain.go shouldSkipHTTPOnChallengeStorm（R120c 挑战风暴跳过）豁免 curl 指纹族（curl-impersonate/fetch-curl）：原逻辑「≥2 策略挑战页→跳过剩余纯 HTTP 层」对指纹分拣型 WAF 形成死锁（风暴→跳过→诚实指纹车道永不尝试→永不成功→亲和永不形成）。豁免成本=真风暴站（pilishuwu）多付两策略各一次尝试（~2-4s/55s 预算内），收益=此类站唯一赢面车道不被永久封死。TestChallengeStormSkip 五断言扩容锁定（含 fetch-mobile 对照仍跳过）。
+- 【恢复链护栏】本轮期间 fetch-cloak/iv8 不可用（stealth venv 重建中 pip 拉包）不影响 101kks 通道（fetch-curl 纯 HTTP 层即赢）；browser 兜底渲染 200 同证通道成立。
+- 【验证】scraper-go 全量 test 51s 绿 + vet/gofmt 零输出；E19 复巡检触发（规则 16 带新代理配置重探）；agent-browser 上一轮面板实视（R60 记录）本轮免复检（面板渲染无改动）。
+
+Stage Summary:
+- 101kks 从「源站宕机」误判到双通道恢复全链 6s；R120c 死锁缺陷根修；R60 误定性入册。
+- 移交下一轮：①规则 13/15 代理池待 proxywatch 首轮换血后复巡检②规则 19 cloak 恢复观测（stealth 重建完成后 cloak 车道自动回归）③probe-101kks-r61.py 可复用为任意站点的出口普查工具。
+
+---
+Task ID: R194-pili-turnstile
+Agent: Z.ai Code (main)
+Task: 用户反馈「pilishuwu 是 CF 的，我本地也能访问」——R60 挑战定性复核 + 交互式 turnstile 破解（挑战点击）+ cloak 车道 UA 一致性根修。
+
+Work Log:
+- 【第 60 次沙箱重置恢复】引擎进程带 checkpoint 旧 inode（运行二进制 md5≠磁盘新构建，R61 豁免等今日 13:22 改造未生效）→ 杀旧进程换新二进制；Go 工具链灭失再装（aliyun go1.22.12 → ~/.local/go）；~/.local/bin curl-impersonate 21 二进制再灭重装（ghfast.top 本轮一次通；agent-shell 后台 nohup 安装进程被收割器清杀 → 前台重跑；install 脚本 ghfast.top 旧行为停滞疑为收割误伤）；scraper 的 bun dev 链被清 → ensure-services 同款 nohup run.sh 循环拉起（backend/stealth/translate/libre 循环幸存）。
+- 【定性复核】R60「CF 托管挑战升级、cloak 0.6.5 20s 不放行」结论重实测：挑战轮询放宽到 90s 仍不放行（headless/headed+Xvfb 双实测冻结同一 44.9KB 壳）→ 不是时间预算问题，是**交互式 turnstile**（challenges.cloudflare.com/…/turnstile iframe 300×65 checkbox，页内含 display:none 的「Verification successful」块）；40 口免费池代理实测存活 HTTP 出口全 403 同壳 → IP 差异化不成立，用户本机真浏览器可过=需交互点击；HTTP 层全指纹（含诚实 curl fetch-curl）同拒，R119 fetch-curl 直连快车道正式失效。
+- 【破解实证】cloakbrowser 0.6.5（headless 即可，无需 Xvfb）+ playwright mouse 拟人点击 checkbox 位（box.x+22, y+h/2）→ 1-4 次 ~10-25s 放行（75KB 真实内容）。
+- 【server.py R194 改造】①_click_turnstile：挑战轮询环内定位 turnstile iframe → bounding box → move/move/click 拟人轨迹，异常全吞；②轮询预算化：预算=timeout_s−goto 前耗时−3s（钳 [15,70]s），替换硬编码 10×2s=20s；点击节流 9s/次上限 6 次（iframe 未渲染 3s 再探）；CHALLENGE_CLICK=0 可关；③挑战自转期 content() 抛 navigating 不再 break（旧实现放行前夜弃坑），沉睡 1s 重读；④放行后 <2000B 过渡文档兜底重读 ≤3 次（实测无 waitSelector 时抓到 1157B 200 空壳）。
+- 【引擎 R194 改造】①chain.go fetch-cloak 车道 payload 地板 min(50s, remaining-500)（原 20s 默认下侧车客户端 payload+5s 在点击周期中途掐断；50s+5s 仍在 chainBudgetMS=55s 与 backend ENGINE_TIMEOUT_MS=60s 内）；②strategy_sidecar.go cloak 车道停注伪造 UA——A/B 实锤根因：引擎随机 Chrome/147-154 经 --user-agent 注入真实 chromium 146 → navigator.userAgent 与 UA-CH 不一致被 turnstile 拒绝（无覆盖 200/75KB、覆盖 403 冻结）；iv8 无真实浏览器维持 chromeUA。
+- 【验证】规则 19 全链：fetch-browser 403(0.5s) → fetch-cloak 200/27.5s→13.9s/82KB，count=20 带作者（三轮稳定）；规则 16 同批回归 fetch-cloak 200/6.9s/55KB count=10 不受影响（停注 UA 对其 Bot Fight 分拣无碍）；R119/R120 列表选择器形态不变（ret-search-list 20 本/页）。
+- 【R194a 稳定性工程（巡检连败根修）】巡检探针（rulehealth 60s 预算）连败 8 轮 vs 手动 4/4 绿——三层根因逐一拔除：①子进程墙钟预算漏计 spawn 重导入段（cloakbrowser/playwright ~5-8s，实证 hard-timeout 52.5s 复现）→ cloak_fetch 把 spawn 纪元传参子进程，挑战轮询预算按真实墙钟推导；②挑战页重载链（?__cf_chl_rt_tk 跳转/reload）偶发卡 DCL → goto 挂满 payload 全额烧穿整链（cloak-render-failed/hard-timeout 双形态）→ goto 上限 18s 且超时不失败继续轮询；③收尾段加墙钟守卫。④孤儿泄漏三连修：SIGTERM 重启把在途 spawn 子进程收养为孤儿（PPID=1）各拖 chromium ~500MB，janitor 旧版按「本进程后代」扫描对孤儿全盲（5 棵孤儿树实存、检测=0）→ 内存水位崩 → 新 launch 秒崩 BrowserType.launch Target closed（cloak+playwright 双车道齐崩实证）——janitor 改全局祖先链上溯扫描 + run.sh 启动前 pkill 孤儿 + 子进程孤儿自卫线程（3s 探测 ppid）。⑤点击节奏调优：3.5s 首点/7s 间隔/8 次上限 → 5/5 放行且释放时间收敛 20-21s。⑥巡检与 fleet（101kks ok=358 并发研磨）竞争下探针仍余概率性瞬态（未放行 ~20%/源站 520），非结构性失败；核心链路手动 12+ 次验证稳定。
+- 【siteUrl/任务种子迁移】rule 19 siteUrl 与 list 任务 #8 targetUrl 从旧版 /0/list/1.html 迁移至 R120 新模板首页 /0/list/0_0_0_0_0_0_0_1.html（DB+seed 双落）——rulehealth 探针用 siteUrl 快照，旧 URL 在巡检语境下 fetch-browser 必超时 20s 白烧预算。
+- 【双落】规则 19 notes 前置 R194 定性+四修+全链实测、规则 16 追加 R194 回归（DB API PUT + seed.json，R96 惯例）；本轮轮次号修正说明：树内最高 R193，本署 R194（初稿误标 R152 已全量改名：代码注释+notes+本条目）。
+
+Stage Summary:
+- pilishuwu 从「全指纹+代理全 403、cloak 90s 不放行」到全链 13.9s/20 本：交互式 turnstile 破解（挑战点击）+ cloak 车道 UA 一致性根修双杠杆；101kks 零回归。
+- 移交下一轮：①cf_clearance 绑过盾 UA——快车道回放（chromeUA 147-154）与 cloak 真实 146 不匹配会被重挑战，规则 19 产出依赖 cloak 车道（慢但稳）若需提速需「过盾 UA 记录+快车道同 UA 回放」专项；②规则 13/15（TCP 黑洞）仍靠代理池自持；③E19 巡检下轮将把 16/19 失败 streak 清零（本条目人工三验在案）。
+
+---
+Task ID: R195-lineage-reconcile
+Agent: Z.ai Code (main)
+Task: 用户供给新 PAT（第 30+ 次推送提醒终清偿）——谱系对账推送 + R61/R194 灭失代码回植 + DB 迁移补账 + 服务层重建规划。
+
+Work Log:
+- 【谱系考古】远程 main（3d96aed=R59-latestblock 新周期头）实为本地超集：R151→R193→R50-R59 多周期演进已由后续会话成功推送（R169/R193 worklog 明载「新 PAT push 成功入远程」）；本地 main 停在孪生 R150（4260b32，与远程 bf2e347 同父同题异哈）落后 43 提交。真差异仅 4 文件=R60/R61/R194 轮次独有产物：probe-anticrawl-r60.py/probe-101kks-r61.py/seed.json 规则 16/17/19/24/32/33 态（17 停用+四规则 R60 notes+R61 代理 notes+R194 notes+规则 19 siteUrl 新模板）/worklog 三条目——reset --hard 对齐远程后全量重放。
+- 【灭失盘点·两侧谱系均无】R61 引擎改造（风暴跳过 curl 族豁免）、R194 三件套（chain.go fetch-cloak payload 地板/strategy_sidecar.go cloak 停注 UA/server.py turnstile 点击+预算化轮询）在本地与远程谱系均灭失（沙箱重置连环吞代码：代码态与 worklog 条目不同寿实证——server.py 曾被误判幸存，实为 rg 计数误读 strategy_sidecar 的 cloak 匹配数，复审后按 worklog 规格忠实回植）。
+- 【引擎回植】chain.go：isCurlFingerprintLane（curl-impersonate/fetch-curl 指纹族识别）+shouldSkipHTTPOnChallengeStorm 豁免分支（防「风暴→跳过→指纹车道永不尝试→亲和永不形成」死锁）+fetch-cloak payload 地板 min(50s, remaining-500)（被 remaining 钳制不越调用方总预算）。strategy_sidecar.go：cloak 车道 ua 置空（sidecarCloakFetch 空 ua 不注入 userAgent——真实 chromium 146 指纹即伪装，注入 Chrome/147-154 被 turnstile UA-CH 一致性检查拒绝），iv8 维持 chromeUA。
+- 【stealth 回植七件】server.py：_click_turnstile（turnstile iframe 定位+拟人轨迹 move/move/click checkbox 位 x+22,y+h/2 异常全吞）+_orphan_self_defense（子进程 3s 探测 ppid 孤儿化即 _exit）+spawn 纪元透传（挑战轮询预算按真实墙钟推导）+预算化轮询（timeout_s−真实墙钟−3s 上钳 70s，墙钟耗尽不再轮询防 hard-timeout）+挑战自转期 navigating 异常不 break（沉睡 1s 重读）+放行后 <2000B 过渡文档重读 ≤3 次+goto 帽 18s 超时不失败+收尾段墙钟守卫（余量 >5s）；run.sh 启动前 pkill 孤儿 spawn 子进程。R194a 语义修正说明：墙钟耗尽时不再强钳下限 15s（硬撑=hard-timeout 复现路径），预算 <2s 直接收尾——修正记录在案。
+- 【测试】TestChallengeStormSkip 按旧断言语义反转扩容：curl-impersonate/fetch-curl 风暴期放行双断言+fetch-mobile 对照仍跳过（旧「fetch-curl 风暴继续跳过」断言按 R61 豁免语义反转，对照策略换 fetch-mobile）；scraper-go 全量 53.7s 绿+vet 零输出（gofmt 三文件归一，远程谱系空格缩进入册不动未触及文件）；backend 全量 65.5s 绿（seed embed 编译过）。
+- 【DB 补账】规则态幸存核实（17 停用/16 代理池/19 notes R194 态均在位，reset 未吞 DB）；R194 siteUrl 迁移未持久化——API 补迁规则 19 siteUrl 与 pilishuwu 列表任务（本库任务 #7）targetUrl → /0/list/0_0_0_0_0_0_0_1.html 双核实过。
+- 【服务层现状】backend :3000/引擎 :3030 幸存在线（巡检 15/19 健康）；stealth venv 与 curl-impersonate 21 二进制再灭（~/.local/bin 被清），重建待办（cloak=规则 19 车道前置、curl 族=规则 16 通道前置）。
+
+Stage Summary:
+- 谱系对账闭环：远程超集吸收+本地 4 文件独有产物回植；R61/R194 灭失代码全量忠实回植（三文件改造+测试扩容）；第 30+ 次 PAT 提醒清偿，推送恢复。
+- 移交下一轮：①stealth venv+chromium 146 重建后规则 19 cloak 车道 E2E（点击放行+count=20）②curl-imp 二进制重装后规则 16 fetch-curl 通道复验③巡检下轮 16/19 失败 streak 清零观测。

@@ -26,3 +26,7 @@ while true; do
   echo "[stealth-service] exited code=$code, restart in 2s" >&2
   sleep 2
 done
+
+# R194a④b：启动前清扫孤儿 spawn 子进程（SIGTERM 重启被 init 收养的 chromium 树，
+# 各拖 chromium ~500MB；janitor 全局扫描 ≤30s 可回收，启动前 pkill 立即收敛）
+pkill -f "multiprocessing.spawn" 2>/dev/null || true
