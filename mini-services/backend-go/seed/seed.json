@@ -46,12 +46,12 @@
       "siteUrl": "https://www.huangjinwu.org/",
       "enabled": true,
       "charset": "utf-8",
-      "proxy": "http://101.206.186.99:8080,http://107.167.18.122:443,http://111.119.162.248:10944,http://111.119.162.248:10945,http://116.101.76.225:2055,http://116.101.76.225:2080,http://116.196.150.180:17981,http://117.18.127.238:1089,http://120.232.115.170:17981,http://120.232.115.57:17981",
+      "proxy": "http://5.200.72.58:3128,http://103.134.85.167:3128",
       "insecureTLS": false,
       "listRule": "{\"itemSelector\": \"a.book-card, .ranking-item\", \"titleSelector\": \".book-title, .ranking-title\", \"authorSelector\": \".book-author, .ranking-author\"}",
       "bookRule": "{\"titleSelector\": \"h1.detail-title\", \"authorSelector\": \".detail-meta span\", \"descriptionSelector\": \".detail-intro-content\", \"coverSelector\": \".detail-cover@src\", \"chapterLinkSelector\": \".chapter-list li a\", \"chapterListPaginationSelector\": \"a.morechapter,.pagelink a,.pageLink a,.pagination a,.pagination-list a,.pagelist a,#pages a,#pagelist a,#page_bar a,#pagebar a,.pageNav a,.page-nav a,.pagebar a,.page_bar a,a:contains(下一页),a:contains(下一頁)\", \"excludeSelector\": \"div.detail-section:has(h2:contains(最新章节)) ul.chapter-list\"}",
       "chapterRule": "{\"titleSelector\":\".breadcrumb-item.active\",\"contentSelector\":\"#readerContent\",\"excludeSelector\":\"#readerContent h1,.reader-updated\"}",
-      "notes": "2026-09 Task 33 加固：itemSelector 补 .ranking-item 排行模块备选（book-card 模块条目少且瞬态残页易全空）；linkSelector 必须缺省——引擎缺省 a[href] 走 IsMatcher 分支兼容「item 本体即锚点」的 book-card 与「后代锚点」的 ranking-item，显式配 .book-title 类标题选择器会取不到 href（div 无 href 属性）"
+      "notes": "【R196 复测 2026-12-03】用户本地（VPN）可访问、我方直连 TCP 黑洞（156.225.85.90:443/80 均超时）→ 定性为我方数据中心 IP 级封锁，站点健在。经代理出口引擎全链实测 24 条目正常。出口换血：1.10.248.249:80/1.20.101.26:80 双死，换 5.200.72.58:3128+103.134.85.167:3128。 2026-09 Task 33 加固：itemSelector 补 .ranking-item 排行模块备选（book-card 模块条目少且瞬态残页易全空）；linkSelector 必须缺省——引擎缺省 a[href] 走 IsMatcher 分支兼容「item 本体即锚点」的 book-card 与「后代锚点」的 ranking-item，显式配 .book-title 类标题选择器会取不到 href（div 无 href 属性）"
     },
     {
       "id": 14,
@@ -69,15 +69,15 @@
     {
       "id": 15,
       "name": "xinjianpan",
-      "siteUrl": "https://www.xinjianpan.com/rank/lastupdate/?page=1",
+      "siteUrl": "https://www.jianpanxs.com/rank/lastupdate/?page=1",
       "enabled": true,
       "charset": "utf-8",
-      "proxy": "http://101.206.186.99:8080,http://107.167.18.122:443,http://111.119.162.248:10944,http://111.119.162.248:10945,http://116.101.76.225:2055,http://116.101.76.225:2080,http://116.196.150.180:17981,http://117.18.127.238:1089,http://120.232.115.170:17981,http://120.232.115.57:17981",
+      "proxy": "http://101.255.151.89:8181,http://103.134.85.167:3128",
       "insecureTLS": false,
       "listRule": "{\"itemSelector\":\"dl[class*=\\\"list-item\\\"]\",\"titleSelector\":\"dt a\",\"linkSelector\":\"dt a\",\"authorSelector\":\"dd a\",\"categorySelector\":\"dd span:nth-of-type(3)\"}",
       "bookRule": "{\"titleSelector\": \".booktitle h1\", \"authorSelector\": \"a[href*=\\\"/author/\\\"]\", \"descriptionSelector\": \".bookintro p\", \"coverSelector\": \"a.cover img@src\", \"statusSelector\": \".bookdes p:nth-of-type(2) span\", \"chapterLinkSelector\": \".chapterlist .all li a\", \"chapterListPaginationSelector\": \"a.morechapter,.pagelink a,.pageLink a,.pagination a,.pagination-list a,.pagelist a,#pages a,#pagelist a,#page_bar a,#pagebar a,.pageNav a,.page-nav a,.pagebar a,.page_bar a,a:contains(下一页),a:contains(下一頁)\"}",
       "chapterRule": "{\"titleSelector\":\"h1\",\"contentSelector\":\"#chaptercontent\",\"excludeSelector\":\"#morecontent\"}",
-      "notes": "2026-09 实测：fetch-browser 直连，列表30条/页已实测。列表页 /rank/lastupdate/（?page=N 翻页与 worker pageVariants 兼容；itemSelector 用 dl[class*=list-item] 防站点 class hash 变化）；书页 .all 区块约103条章节链接（全量1400+章在 /txt/{id}/list-N.html 分页目录，但锚点 href=javascript: 真实地址在 onclick 里引擎取不到，故不配 catalogLinkSelector）；章节页分页 (第N/M页)：下一章锚点为 javascript:，nextUrl 由引擎内联脚本变量兜底（const next_page=\"…_2.html\"）+ worker fetchChapterPaged 拼接；#morecontent JS 占位噪声需排除。"
+      "notes": "【R196 域名迁移 2026-12-03】站点主域迁移至 jianpanxs.com（旧域 xinjianpan.com 与新域同解析 154.81.39.80，旧域降级为「备用站」仍在线）；我方直连 TCP 黑洞（443/80 均超时）维持，经代理出口全链实测通过：列表 30 条/页（dl[class*=list-item] 命中 30）、书链 /txt/{slug}/（hash 段式）、书页 title/author/desc 正常、目录分页 worker 跟随——选择器零改动，仅 siteUrl 换域。出口换血：1.20.169.12:8080 已死，换 103.134.85.167:3128。 2026-09 实测：fetch-browser 直连，列表30条/页已实测。列表页 /rank/lastupdate/（?page=N 翻页与 worker pageVariants 兼容；itemSelector 用 dl[class*=list-item] 防站点 class hash 变化）；书页 .all 区块约103条章节链接（全量1400+章在 /txt/{id}/list-N.html 分页目录，但锚点 href=javascript: 真实地址在 onclick 里引擎取不到，故不配 catalogLinkSelector）；章节页分页 (第N/M页)：下一章锚点为 javascript:，nextUrl 由引擎内联脚本变量兜底（const next_page=\"…_2.html\"）+ worker fetchChapterPaged 拼接；#morecontent JS 占位噪声需排除。"
     },
     {
       "id": 16,
@@ -109,14 +109,14 @@
       "id": 18,
       "name": "trxsw",
       "siteUrl": "http://www.trxsw.com/lastupdate/",
-      "enabled": false,
+      "enabled": true,
       "charset": "utf-8",
-      "proxy": "",
+      "proxy": "http://113.204.79.230:9091",
       "insecureTLS": false,
       "listRule": "{\"itemSelector\":\"#alistbox\",\"titleSelector\":\".title h2 a\",\"linkSelector\":\".pic a\",\"authorSelector\":\".title span\"}",
       "bookRule": "{\"titleSelector\": \"h1.f21h\", \"authorSelector\": \"h1.f21h em a\", \"descriptionSelector\": \"td .intro\", \"coverSelector\": \".box_intro .pic img@src\", \"statusSelector\": \"td:contains(小说状态)\", \"categorySelector\": \"td:contains(小说分类)\", \"chapterLinkSelector\": \"#qvod-pl-list a\", \"catalogLinkSelector\": \".btopt a\", \"chapterListPaginationSelector\": \"a.morechapter,.pagelink a,.pageLink a,.pagination a,.pagination-list a,.pagelist a,#pages a,#pagelist a,#page_bar a,#pagebar a,.pageNav a,.page-nav a,.pagebar a,.page_bar a,a:contains(下一页),a:contains(下一頁)\"}",
       "chapterRule": "{\"titleSelector\":\"h1\",\"contentSelector\":\"#content\"}",
-      "notes": "2026-09 二轮实测通过（经站点级代理出口，直连 TCP 被重置）：唐人小说网（葡萄/杰奇新模板，utf-8）。列表页 /lastupdate/（#alistbox 条目：.title h2 a 书名/.title span 作者/.pic a 书页链接）；书页 /tangren_{id}.html（h1.f21h 内嵌 em 作者已由引擎剥离，td .intro 简介剥「关于书名：」前缀，td:contains 取分类/状态已由引擎剥前缀，#qvod-pl-list 最新 11 章，.btopt a 开始阅读→目录页 /tangren/{id}/ 276 章整目提取）；章节页 #content（p 段落，无同章分页）。封面 img.trxsw.com 图床 → 采集后落盘 webp。proxy 字段为公共代理（欧洲出口），站点封锁大陆/数据中心 IP；建议替换为自有付费代理。\n【proxy 更新 2026-09】经代理实测三段全通过（50条目/书页/2207字章节）。美国免费出口逐个实测失败（Comcast 家宽代理劫持响应返回自身 404；Azure 400；腾讯云 LA 被 TCP 重置——站点封锁机房 IP），故采用实测可用的德国法兰克福出口；如需美国 IP 请在管理后台替换为自有美国代理。\n【proxy 池 2026-09】当前德国出口单节点。\n【R119 死亡定性 2026-10-14】三路径复核全灭：直连 TCP 0.3s 快速拒绝（000）、HTTPS 同拒、代理出口 8090 返回 502 空响应（源站侧错误页）——站点下线非规则/引擎缺陷。按 23qb/kelexs 先例 enabled=false 休眠防空烧；复活路径：站点恢复后（TCP 可达+HTTP 200）直接 enabled=true 重启任务即可，规则选择器全量保留。"
+      "notes": "【R196 复活启用 2026-12-03】推翻 R119 死亡定性：TCP 43.224.29.80 已可握手（HTTP 层对我方 IP「Empty reply」静默丢弃=IP 级封锁非下线）；经 113.204.79.230:9091 出口引擎全链实测 200/50 条目，.title h2 a/.pic a/.title span 选择器全兼容（书链已变绝对地址 https://www.trxsw.com/tangren_{id}.html，不影响 CSS 选择器）。重新 enabled=true，fleetkeeper 将自动重建 list 任务；直连恢复则代理自动劣后。 2026-09 二轮实测通过（经站点级代理出口，直连 TCP 被重置）：唐人小说网（葡萄/杰奇新模板，utf-8）。列表页 /lastupdate/（#alistbox 条目：.title h2 a 书名/.title span 作者/.pic a 书页链接）；书页 /tangren_{id}.html（h1.f21h 内嵌 em 作者已由引擎剥离，td .intro 简介剥「关于书名：」前缀，td:contains 取分类/状态已由引擎剥前缀，#qvod-pl-list 最新 11 章，.btopt a 开始阅读→目录页 /tangren/{id}/ 276 章整目提取）；章节页 #content（p 段落，无同章分页）。封面 img.trxsw.com 图床 → 采集后落盘 webp。proxy 字段为公共代理（欧洲出口），站点封锁大陆/数据中心 IP；建议替换为自有付费代理。\n【proxy 更新 2026-09】经代理实测三段全通过（50条目/书页/2207字章节）。美国免费出口逐个实测失败（Comcast 家宽代理劫持响应返回自身 404；Azure 400；腾讯云 LA 被 TCP 重置——站点封锁机房 IP），故采用实测可用的德国法兰克福出口；如需美国 IP 请在管理后台替换为自有美国代理。\n【proxy 池 2026-09】当前德国出口单节点。\n【R119 死亡定性 2026-10-14】三路径复核全灭：直连 TCP 0.3s 快速拒绝（000）、HTTPS 同拒、代理出口 8090 返回 502 空响应（源站侧错误页）——站点下线非规则/引擎缺陷。按 23qb/kelexs 先例 enabled=false 休眠防空烧；复活路径：站点恢复后（TCP 可达+HTTP 200）直接 enabled=true 重启任务即可，规则选择器全量保留。"
     },
     {
       "id": 19,
@@ -190,12 +190,12 @@
       "siteUrl": "https://ixdzs8.com/",
       "enabled": true,
       "charset": "utf-8",
-      "proxy": "",
+      "proxy": "http://102.210.154.235:8080,http://180.34.95.17:8080,http://103.134.85.167:3128",
       "insecureTLS": false,
       "listRule": "{\"itemSelector\": \"ul.u-line li, ul.u-list li.burl\", \"titleSelector\": \".l-name h3.bname a, h3.bname a\", \"linkSelector\": \".l-name a, h3.bname a\", \"authorSelector\": \".l-author .bauthor a, .bauthor a\", \"categorySelector\": \".l-sort a\", \"paginationTemplate\": \"https://ixdzs8.com/new/?page={k}\"}",
       "bookRule": "{\"titleSelector\": \"h1\", \"authorSelector\": \"meta[property=\\\"og:novel:author\\\"]@content\", \"descriptionSelector\": \".pintro\", \"coverSelector\": \"meta[property=\\\"og:image\\\"]@content\", \"statusSelector\": \"meta[property=\\\"og:novel:status\\\"]@content\", \"chapterLinkSelector\": \"ul.u-chapter.cfirst li a\", \"chapterListApi\": \"{\\\"url\\\":\\\"/novel/clist/\\\",\\\"method\\\":\\\"POST\\\",\\\"body\\\":\\\"bid={bookId}\\\",\\\"bookIdSelector\\\":\\\"#bid@value\\\",\\\"listPath\\\":\\\"data\\\",\\\"titleField\\\":\\\"title\\\",\\\"orderField\\\":\\\"ordernum\\\",\\\"skipField\\\":\\\"ctype\\\",\\\"skipValue\\\":\\\"1\\\",\\\"urlTemplate\\\":\\\"/read/{bookId}/p{order}.html\\\"}\"}",
       "chapterRule": "{\"titleSelector\": \"h1\", \"contentSelector\": \".page-content section, .page-content\"}",
-      "notes": "【R60 反爬升级突破】Tengine 403 为直连出口 IP 级封锁（任意 UA/头/cookie 形态均 403）——miniproxypool 自动补种免费代理出口后实测恢复：经 102.68.77.159:8080 等 exit fetch-ua-rotate 200，30 条/6.8s 提取正常。出口池由 proxywatch 10min/E25 换血自持；直连恢复则代理自动劣后。 2026-09 实测（首页最近更新模块 panel>h2>a[href=/new/]>ul.u-line）：书链 /read/{id}/；书页 og:novel:* meta 齐全+.pintro 简介+隐藏全目录（.clist ul.u-chapter 由 POST /novel/clist/ JSON 填充）→ chapterListApi 同源 JSON 目录接口（985 章实测），书页内嵌最新 10 章作回退；章节页轻量 JS token 挑战（引擎 fetch 层内置求解器自动跟随）；正文 .page-content section。/new/?page={k} 分页模板。快填 20 本实证可用。\n【R119 代理清理 2026-10-14】配置的 2 个出口（203.252.142.217:80、103.97.141.85:8080）实测全死（000），102.244.78.61 系列对该站亦不可达（000）——清空 proxy 改直连（直连实测 200，站为浏览器渲染型走 stealth 侧车）。"
+      "notes": "【R196 复测 2026-12-03】直连 Tengine 403 维持（IP 级封锁定性不变）、代理出口 200 维持（30 条目引擎实测）。出口换血：132.145.164.194:2192 已死，换 103.134.85.167:3128。 【R60 反爬升级突破】Tengine 403 为直连出口 IP 级封锁（任意 UA/头/cookie 形态均 403）——miniproxypool 自动补种免费代理出口后实测恢复：经 102.68.77.159:8080 等 exit fetch-ua-rotate 200，30 条/6.8s 提取正常。出口池由 proxywatch 10min/E25 换血自持；直连恢复则代理自动劣后。 2026-09 实测（首页最近更新模块 panel>h2>a[href=/new/]>ul.u-line）：书链 /read/{id}/；书页 og:novel:* meta 齐全+.pintro 简介+隐藏全目录（.clist ul.u-chapter 由 POST /novel/clist/ JSON 填充）→ chapterListApi 同源 JSON 目录接口（985 章实测），书页内嵌最新 10 章作回退；章节页轻量 JS token 挑战（引擎 fetch 层内置求解器自动跟随）；正文 .page-content section。/new/?page={k} 分页模板。快填 20 本实证可用。\n【R119 代理清理 2026-10-14】配置的 2 个出口（203.252.142.217:80、103.97.141.85:8080）实测全死（000），102.244.78.61 系列对该站亦不可达（000）——清空 proxy 改直连（直连实测 200，站为浏览器渲染型走 stealth 侧车）。"
     },
     {
       "id": 25,
@@ -209,7 +209,7 @@
       "listRule": "{\"itemSelector\": \".list.dList ul li, .list.dList li, ul.dList li, .dList li\", \"titleSelector\": \"a\", \"linkSelector\": \"a\", \"authorSelector\": \".author, span:contains(作者：), .bookinfo span:nth-child(2)\"}",
       "bookRule": "{\"titleSelector\": \"meta[property=\\\"og:novel:book_name\\\"]@content, meta[property=\\\"og:title\\\"]@content, h1\", \"authorSelector\": \"meta[property=\\\"og:novel:author\\\"]@content, .author, #info p:first-of-type\", \"descriptionSelector\": \"meta[property=\\\"og:description\\\"]@content, .intro, #intro\", \"coverSelector\": \"meta[property=\\\"og:image\\\"]@content, .pic img@src, #fmimg img@src\", \"statusSelector\": \"meta[property=\\\"og:novel:status\\\"]@content\", \"categorySelector\": \"meta[property=\\\"og:novel:category\\\"]@content\", \"chapterLinkSelector\": \"#list dl dd a, .chapter-list a, ul.chapter a, #allchapter li a\", \"catalogLinkSelector\": \"a.catalog-more, a.more-btn\", \"chapterListPaginationSelector\": \"a.morechapter,.pagelink a,.pageLink a,.pagination a,.pagination-list a,.pagelist a,#pages a,#pagelist a,#page_bar a,#pagebar a,.pageNav a,.page-nav a,.pagebar a,.page_bar a,a:contains(下一页),a:contains(下一頁)\"}",
       "chapterRule": "{\"titleSelector\":\"h1, .bookname h1\",\"contentSelector\":\"#content, #chaptercontent, #txtcontent, #contenttxt, .read-content\",\"nextSelector\":\"a:contains(下一章), a:contains(下一頁), #next_url, #pb_next\"}",
-      "notes": "【R111 重推 2026-10-10】R110 实测笔记重构：首页改版 div/ul 化，条目 .list.dList ul li 系（20 条目含作者）；本窗口引擎探针全链 403/502（GoEdge 概率挑战），选择器待挑战窗口任务实测校准——引擎 og:novel:* 兜底 + 内置启发式可先跑。"
+      "notes": "【R196 用户确认 2026-12-03】用户本地浏览器访问需输入验证码，与我方 GoEdge WAF 强制人机验证定性一致；维持停用，启用路径不变（人工过验 cookie 底座）。 【R111 重推 2026-10-10】R110 实测笔记重构：首页改版 div/ul 化，条目 .list.dList ul li 系（20 条目含作者）；本窗口引擎探针全链 403/502（GoEdge 概率挑战），选择器待挑战窗口任务实测校准——引擎 og:novel:* 兜底 + 内置启发式可先跑。"
     },
     {
       "id": 26,
@@ -223,7 +223,7 @@
       "listRule": "{\"itemSelector\":\"ul.list li, .book-list li, table tr, .lib-list li, .novelbox\",\"titleSelector\":\"a\",\"linkSelector\":\"a\"}",
       "bookRule": "{\"titleSelector\": \"meta[property=\\\"og:novel:book_name\\\"]@content, meta[property=\\\"og:title\\\"]@content, h1\", \"authorSelector\": \"meta[property=\\\"og:novel:author\\\"]@content, .author, #info p:first-of-type\", \"descriptionSelector\": \"meta[property=\\\"og:description\\\"]@content, .intro, #intro\", \"coverSelector\": \"meta[property=\\\"og:image\\\"]@content, .pic img@src, #fmimg img@src\", \"statusSelector\": \"meta[property=\\\"og:novel:status\\\"]@content\", \"categorySelector\": \"meta[property=\\\"og:novel:category\\\"]@content\", \"chapterLinkSelector\": \"#list dl dd a, .chapter-list a, ul.chapter a, #allchapter li a\", \"catalogLinkSelector\": \"a.catalog-more, a.more-btn\", \"chapterListPaginationSelector\": \"a.morechapter,.pagelink a,.pageLink a,.pagination a,.pagination-list a,.pagelist a,#pages a,#pagelist a,#page_bar a,#pagebar a,.pageNav a,.page-nav a,.pagebar a,.page_bar a,a:contains(下一页),a:contains(下一頁)\"}",
       "chapterRule": "{\"titleSelector\":\"h1, .bookname h1\",\"contentSelector\":\"#content, #chaptercontent, #txtcontent, #contenttxt, .read-content\",\"nextSelector\":\"a:contains(下一章), a:contains(下一頁), #next_url, #pb_next\"}",
-      "notes": "【未实测草稿·WAF 强制人机验证】2026-09 Task 53 实测：与 kelexs 同族 GoEdge WAF（VBWI token 一致，疑同托管商）全域强制人机验证——curl/curl-impersonate(JA3)/代理出口 307 → /WAF/VERIFY/CAPTCHA，headless 403，全路径变体一致；自动采集无解（合规红线禁验证码破解）。\n【启用路径】同 kelexs：人工过验 → 复制 Cookie 头 → 填入「静态 cookie 底座」→ 启用规则（Task 53 引擎能力，6h TTL 自动接管）。\n【选择器依据】未经页面实测，PHP 自建 library 页通用结构 + og:novel:* meta 兜底 + 引擎内置启发式；分页 paginationTemplate=library.php?sort=latest&page={k}（URL 语义明确）。放行后先跑三段实测校准。"
+      "notes": "【R196 用户确认 2026-12-03】用户本地浏览器访问需输入验证码，与我方 GoEdge WAF 强制人机验证定性一致；维持停用，启用路径不变（人工过验 cookie 底座）。 【未实测草稿·WAF 强制人机验证】2026-09 Task 53 实测：与 kelexs 同族 GoEdge WAF（VBWI token 一致，疑同托管商）全域强制人机验证——curl/curl-impersonate(JA3)/代理出口 307 → /WAF/VERIFY/CAPTCHA，headless 403，全路径变体一致；自动采集无解（合规红线禁验证码破解）。\n【启用路径】同 kelexs：人工过验 → 复制 Cookie 头 → 填入「静态 cookie 底座」→ 启用规则（Task 53 引擎能力，6h TTL 自动接管）。\n【选择器依据】未经页面实测，PHP 自建 library 页通用结构 + og:novel:* meta 兜底 + 引擎内置启发式；分页 paginationTemplate=library.php?sort=latest&page={k}（URL 语义明确）。放行后先跑三段实测校准。"
     },
     {
       "id": 27,
@@ -262,7 +262,7 @@
       "listRule": "{\"itemSelector\": \".bookbox\", \"titleSelector\": \".bookname a\", \"linkSelector\": \".bookname a\", \"authorSelector\": \".author\"}",
       "bookRule": "{\"titleSelector\": \".booktitle, meta[property=\\\"og:novel:book_name\\\"]@content\", \"authorSelector\": \".booktag a, meta[property=\\\"og:novel:author\\\"]@content\", \"descriptionSelector\": \".bookintro, meta[property=\\\"og:description\\\"]@content\", \"coverSelector\": \".bookcover img@src, .bookcover img@data-original, meta[property=\\\"og:image\\\"]@content\", \"categorySelector\": \".booktag span, meta[property=\\\"og:novel:category\\\"]@content\", \"chapterLinkSelector\": \"#list-chapterAll dd a, #list dl dd a\", \"chapterListPaginationSelector\": \"a.morechapter,.pagelink a,.pageLink a,.pagination a,.pagination-list a,.pagelist a,#pages a,#pagelist a,#page_bar a,#pagebar a,.pageNav a,.page-nav a,.pagebar a,.page_bar a,a:contains(下一页),a:contains(下一頁)\"}",
       "chapterRule": "{\"titleSelector\": \".bookname h1, h1\", \"contentSelector\": \"#content\", \"nextSelector\": \"a:contains(下一章)\"}",
-      "notes": "2026-10 由 legado 书源 yckceo#7928（🌞大文学无错，作者 2026-10-07 更新「纯CSS无内嵌JS」）直译：发现规则 class.bookbox/.bookname a/.author→列表、.booktitle/.booktag/.bookcover/.bookintro→书页、id.list‑chapterAll（源 JSON 的 U+2011 连字符已归一为 #list-chapterAll）+ #list dl dd 兜底→目录、#content→正文。⚠️六项未实测：沙箱全出口（直连/共享代理/隐身浏览器）均被站点 GoEdge WAF「Verify Yourself」图片验证码挑战（连 robots.txt 也挑战），合规红线不破解验证码，故 enabled=false 按 kelexs/cunshu 草稿先例落库。legado 用户直连可用（住宅 IP 不触发挑战），用户国内服务器启用前先跑规则健康巡检验证；若服务器 IP 同被挑战，需人工过一次验证码取得 GOEDGE 会话 cookie 后填入规则 cookies 字段（R53 规则级 cookie 底座），或依赖 fetch-cloak 策略（R101 CloakBrowser 侧车，若指纹放行则免配置）。封面 src/data-original 双候选（R99 lazy 坑防御）+ og:image 兜底；作者前缀「作者：」由引擎 stripAuthorLabel 归一。"
+      "notes": "【R196 用户确认 2026-12-03】用户本地浏览器访问需输入验证码，与我方 GoEdge WAF 强制人机验证定性一致；维持停用，启用路径不变（人工过验 cookie 底座）。 2026-10 由 legado 书源 yckceo#7928（🌞大文学无错，作者 2026-10-07 更新「纯CSS无内嵌JS」）直译：发现规则 class.bookbox/.bookname a/.author→列表、.booktitle/.booktag/.bookcover/.bookintro→书页、id.list‑chapterAll（源 JSON 的 U+2011 连字符已归一为 #list-chapterAll）+ #list dl dd 兜底→目录、#content→正文。⚠️六项未实测：沙箱全出口（直连/共享代理/隐身浏览器）均被站点 GoEdge WAF「Verify Yourself」图片验证码挑战（连 robots.txt 也挑战），合规红线不破解验证码，故 enabled=false 按 kelexs/cunshu 草稿先例落库。legado 用户直连可用（住宅 IP 不触发挑战），用户国内服务器启用前先跑规则健康巡检验证；若服务器 IP 同被挑战，需人工过一次验证码取得 GOEDGE 会话 cookie 后填入规则 cookies 字段（R53 规则级 cookie 底座），或依赖 fetch-cloak 策略（R101 CloakBrowser 侧车，若指纹放行则免配置）。封面 src/data-original 双候选（R99 lazy 坑防御）+ og:image 兜底；作者前缀「作者：」由引擎 stripAuthorLabel 归一。"
     },
     {
       "id": 30,

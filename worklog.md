@@ -6393,3 +6393,21 @@ Work Log:
 Stage Summary:
 - 谱系对账闭环：远程超集吸收+本地 4 文件独有产物回植；R61/R194 灭失代码全量忠实回植（三文件改造+测试扩容）；第 30+ 次 PAT 提醒清偿，推送恢复。
 - 移交下一轮：①stealth venv+chromium 146 重建后规则 19 cloak 车道 E2E（点击放行+count=20）②curl-imp 二进制重装后规则 16 fetch-curl 通道复验③巡检下轮 16/19 失败 streak 清零观测。
+
+---
+Task ID: R196-domain-migrate-revive
+Agent: Z.ai Code (main)
+Task: 用户报 6 组站点实况（域名迁移 1 + 验证码 3 + VPN 本地可访问 2 + 本地可访问 1）→ 逐站核查规则并按实测修正。
+
+Work Log:
+- 【域名迁移·规则 15】xinjianpan.com → jianpanxs.com：新旧域同解析 154.81.39.80（同源迁移实证，旧域降级备用站仍在线）；经代理出口引擎全链实测新域 30 条目/书页 title-author-desc/目录分页 worker 跟随——dl[class*=list-item] 等选择器零改动，仅 siteUrl 换域（DB+seed 双落+任务 #5 targetUrl 同步迁）。书链形态 /txt/{slug}/（hash 段式）。
+- 【复活·规则 18 trxsw】推翻 R119 死亡定性：TCP 43.224.29.80 已可握手但 HTTP 层对我方 IP「Empty reply」静默丢弃=IP 级封锁非下线（用户本地浏览器正常访问佐证）；经 113.204.79.230:9091 出口引擎全链实测 200/50 条目，.title h2 a/.pic a/.title span 全兼容（书链变绝对地址不影响 CSS 选择器）→ enabled=true 复活+出口注入，fleetkeeper 自动重建 list 任务。
+- 【复测·规则 13 huangjinwu】用户 VPN 本地可访问+我方直连 TCP 黑洞（156.225.85.90:443/80 超时）→ 数据中心 IP 级封锁定性；经 5.200.72.58:3128 引擎实测 24 条目正常；双死出口（1.10.248.249:80/1.20.101.26:80）换血。
+- 【复测·规则 24 ixdzs8】直连 Tengine 403 / 代理 200 双维持（R60 定性不变）；死口 132.145.164.194:2192 换 103.134.85.167:3128；引擎实测 30 条目。
+- 【用户确认·规则 25/26/29】kelexs/cunshu/dwxwc 用户本地浏览器均需输入验证码，与我方 GoEdge WAF 强制人机验证定性一致（curl 实测三站 403 同壳）→ 维持停用，notes 落用户确认记录；启用路径不变（人工过验 cookie 底座）。
+- 【任务复活】暂停任务 #3/#5/#12/#21（出口黑名单/域名失效期熔断）置 pending 重新入队，runner 用新出口重领。
+- 【验证】四启用规则引擎 /api/test 全绿：15→30 条/13→24 条/18→50 条/24→30 条，书名/链接/作者抽取齐全；代理池 300 活口（proxywatch 10min/E25 换血自持）。
+
+Stage Summary:
+- 1 域名迁移（选择器零改动）、1 死亡定性推翻复活（trxsw IP 级封锁）、2 定性维持+出口换血、3 验证码确认维持停用；7 规则 DB+seed 双落+4 任务复活入队。
+- 移交下一轮：①观测复活任务首轮抓取成功率（免费出口轮间抖动属常态，proxywatch 自愈）②jianpanxs 旧域 xinjianpan.com 若长期只作备用站可考虑 notes 去旧域引用③kelexs/cunshu/dwxwc 启用需人工过验 cookie（合规红线不自动破解）。
