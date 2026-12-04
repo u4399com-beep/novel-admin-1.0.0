@@ -21,4 +21,9 @@ const (
 	// 三处同口径（scraper-go util.go 同名常量逐字对齐，两服务独立构建无共享包）
 	errPageMaxPerStage     = 16  // 单阶段特征条数上限
 	errPageMaxPatternRunes = 256 // 单条特征长度上限（策展正则无需长）
+
+	// R200（关关 GetIds 同类）ID 遍历探活护栏：
+	idRangeMaxSpan      = 20000    // idTo-idFrom+1 区间长度上限（API 保存端同口径；杰奇 ID 空洞率高，全区间探活≈数小时）
+	idRangeMaxID        = 99999999 // 单个 ID 上界（8 位，防御性）
+	deadProbeAbortLimit = 60       // 连续确定性死链中止阈值（有效书页命中即清零）——对应关关 GetOrderMinId/MaxId 边界探测的防御语义：区间内连续大量死链=URL 模板或 ID 区间错配，继续遍历只会全区间空烧
 )

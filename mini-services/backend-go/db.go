@@ -104,6 +104,15 @@ func getDB() (*sql.DB, error) {
 			`ALTER TABLE "ScrapeTask" ADD COLUMN "pageTo" INTEGER NOT NULL DEFAULT 0`); err != nil {
 			log.Printf("[db] ScrapeTask.pageTo 加列失败（范围采集起止页不可用，旧语义不受影响）: %v", err)
 		}
+		// R200（关关 GetIds 同类）：ID 遍历模式区间两列（0=未设置，仅 mode=idrange 消费）
+		if err := ensureColumn(db, "ScrapeTask", "idFrom",
+			`ALTER TABLE "ScrapeTask" ADD COLUMN "idFrom" INTEGER NOT NULL DEFAULT 0`); err != nil {
+			log.Printf("[db] ScrapeTask.idFrom 加列失败（ID 遍历模式不可用，既有任务语义不受影响）: %v", err)
+		}
+		if err := ensureColumn(db, "ScrapeTask", "idTo",
+			`ALTER TABLE "ScrapeTask" ADD COLUMN "idTo" INTEGER NOT NULL DEFAULT 0`); err != nil {
+			log.Printf("[db] ScrapeTask.idTo 加列失败（ID 遍历模式不可用，既有任务语义不受影响）: %v", err)
+		}
 		// Task 40: PseoKeyword 书籍页标签两列（kwNorm 归一形/seed 血缘）——存量库幂等加列
 		if err := ensureColumn(db, "PseoKeyword", "kwNorm",
 			`ALTER TABLE "PseoKeyword" ADD COLUMN "kwNorm" TEXT NOT NULL DEFAULT ''`); err != nil {

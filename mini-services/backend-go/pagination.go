@@ -160,6 +160,37 @@ func replaceInsensitive(s, old, new string) string {
 	}
 }
 
+// ==================== R200: ID 遍历 {id} 占位符（关关 GetIds 同类） ====================
+// 与 {page} 同构：API 层存的是 parseHttpURL 规范化 URL（花括号被 url.Parse+String()
+// 百分号编码为 %7B/%7D），识别与展开必须含编码形。
+
+// idPlaceholderForms {id} 占位符的全部识别形态（小写比对）
+var idPlaceholderForms = []string{"{id}", "%7bid%7d"}
+
+// hasIdPlaceholder 任务目标 URL 是否含 {id} 占位符（大小写不敏感，含编码形）
+func hasIdPlaceholder(u string) bool {
+	low := strings.ToLower(u)
+	for _, f := range idPlaceholderForms {
+		if strings.Contains(low, f) {
+			return true
+		}
+	}
+	return false
+}
+
+// expandIdPlaceholder {id} 占位符替换为书 ID k（仅已确认含占位符的 URL 调用；
+// 所有形态一并替换，防混合形态只换一半）
+func expandIdPlaceholder(u string, k int) string {
+	low := strings.ToLower(u)
+	for _, f := range idPlaceholderForms {
+		if strings.Contains(low, f) {
+			u = replaceInsensitive(u, f, itoa(k))
+			low = strings.ToLower(u)
+		}
+	}
+	return u
+}
+
 // effectivePageRange 计算范围采集的有效起止页（含 {page} 占位符与旧语义两种形态）。
 // 返回 start/end（均 ≥1）；end<start 视为配置矛盾，调用方按「无页可采」处理。
 func effectivePageRange(task TaskRecord) (start, end int) {

@@ -197,7 +197,7 @@ func TestPhase1FillMapMergeDuplicateNovel(t *testing.T) {
 		{Title: "同书多入口测试", URL: "https://dup.example/a"},
 		{Title: "同书多入口测试", URL: "https://dup.example/b"},
 	}
-	p1 := phase1Skeletons(run, LoadedRule{}, items, "")
+	p1 := phase1Skeletons(run, LoadedRule{}, items, "", false)
 	if p1.Fatal != nil {
 		t.Fatalf("phase1 不应 fatal：%v", p1.Fatal)
 	}

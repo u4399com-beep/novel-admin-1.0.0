@@ -101,7 +101,7 @@ func TestPhase1TocFastSkipsBookFetch(t *testing.T) {
 	}
 
 	run := NewRun(990_983)
-	out := phase1Skeletons(run, LoadedRule{}, items, "https://tf.example/list")
+	out := phase1Skeletons(run, LoadedRule{}, items, "https://tf.example/list", false)
 
 	if out.SkippedFresh != 1 {
 		t.Fatalf("应恰好快进跳过 1 条，got SkippedFresh=%d", out.SkippedFresh)

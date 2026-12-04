@@ -448,6 +448,10 @@ type Phase1Outcome struct {
 	SkippedFresh    int              // P3-4: toc 增量快进跳过的条目数（窗口内已扫描且零空骨架）
 	FillTotal       int              // 待填充总行数——list 模式 chaptersTotal 的来源
 	Fatal           error            // TS 语义：store 层非唯一冲突错误向上抛 → 任务按 failed 收尾
+	// R200: idrange 探活桶（probeMode=true 时记账；list/single 语义恒 0）
+	DeadBooks       int  // 确定性死链（HTTP 404/410、规则错误页命中）——ID 遍历的正常形态
+	SuspiciousBooks int  // 200 空壳存疑（softBlock：限流瞬态与软 404 不可分）——留待重扫自愈
+	DeadAbort       bool // 连续死链达 deadProbeAbortLimit：模板/ID 区间错配中止
 }
 
 // phase1Skeletons 书目骨架（BOOK_CONCURRENCY 有界并发）：抓书页 → 目录二次提取 →
@@ -497,7 +501,7 @@ func tocFastSkipTarget(rule LoadedRule, item ListItem) (int, bool) {
 	return novID, true
 }
 
-func phase1Skeletons(run *Run, rule LoadedRule, items []ListItem, listURL string) Phase1Outcome {
+func phase1Skeletons(run *Run, rule LoadedRule, items []ListItem, listURL string, probeMode bool) Phase1Outcome {
 	var mu sync.Mutex
 	fillMap := map[int]fillPlan{}
 	var novelIDs []int
@@ -507,6 +511,9 @@ func phase1Skeletons(run *Run, rule LoadedRule, items []ListItem, listURL string
 	sawCatalog := 0
 	bookFailBreaker := false
 	var fatal error
+	// R200: idrange 探活桶（probeMode=true 才记账；list/single 语义恒零值不变）
+	deadBooks, suspiciousBooks, deadStreak := 0, 0, 0
+	deadAbort := false
 
 	setFirstError := func(msg string) {
 		if firstError == "" {
@@ -572,6 +579,9 @@ func phase1Skeletons(run *Run, rule LoadedRule, items []ListItem, listURL string
 			mu.Lock()
 			novelIDs = append(novelIDs, novID)
 			skippedFresh++
+			if probeMode {
+				deadStreak = 0 // R200: 快进命中=书已在库有效，重置连续死链计数
+			}
 			mu.Unlock()
 			run.Log(fmt.Sprintf("[toc-fast] 《%s》窗口内已扫描且无待填骨架，跳过书页重抓（增量快进）", truncateRunes(item.Title, 24)))
 			return
@@ -581,6 +591,34 @@ func phase1Skeletons(run *Run, rule LoadedRule, items []ListItem, listURL string
 		// fetchBookPageWithTocRetry）；未配置 chapterListApi 的规则等价直调 fetchBookPage
 		page := fetchBookPageWithTocRetry(run, bookURL, rule, listURL)
 		if !page.OK {
+			// R200（关关 GetIds 同类）探活桶（probeMode=true 仅 idrange 启用）：
+			// ①确定性死链（HTTP 404/410、规则错误页命中）=ID 遍历的正常形态——独立
+			//   dead 桶不计 failStreak（防死链密集区误触连败熔断），连续达
+			//   deadProbeAbortLimit 判模板/ID 区间错配，经 fatal 通道收敛全部车道；
+			// ②200 空壳（softBlock）=限流瞬态与软 404 不可分——存疑桶不判 dead
+			//   不进 failStreak，骨架不建，留待重扫自愈（宁多抓不漏采）；
+			// ③其余走既有失败路径（failStreak/瞬态/引擎故障分流不变）。
+			// probeMode=false（list/single）语义逐字节不变：列表页已过滤 404，探活桶无场景。
+			if probeMode && isDeadProbeErr(page.Err) {
+				mu.Lock()
+				deadBooks++
+				deadStreak++
+				abort := deadStreak >= deadProbeAbortLimit
+				if abort && fatal == nil && !deadAbort {
+					deadAbort = true
+					fatal = fmt.Errorf("连续 %d 个死链（404/错误页命中），疑似 URL 模板或 ID 区间错配，中止探活防空烧", deadStreak)
+				}
+				mu.Unlock()
+				run.Log(fmt.Sprintf("[id-dead] 死链跳过(%s): %s", truncateRunes(bookURL, 90), truncateRunes(page.Err, 120)))
+				return
+			}
+			if probeMode && isSoftBlockErrText(page.Err) {
+				mu.Lock()
+				suspiciousBooks++
+				mu.Unlock()
+				run.Log(fmt.Sprintf("[id-suspect] 200 空壳存疑跳过(%s)（限流瞬态或软 404，不建骨架留待重扫自愈）", truncateRunes(bookURL, 90)))
+				return
+			}
 			mu.Lock()
 			setFirstError(page.Err)
 			failBooks++
@@ -589,6 +627,9 @@ func phase1Skeletons(run *Run, rule LoadedRule, items []ListItem, listURL string
 			run.Log(fmt.Sprintf("书页失败(%s): %s", truncateRunes(bookURL, 90), truncateRunes(page.Err, 120)))
 			return
 		}
+		mu.Lock()
+		deadStreak = 0 // R200: 有效书页命中重置连续死链计数
+		mu.Unlock()
 		book := shapeBook(page.Book)
 		authorPart := ""
 		if a := truncateRunes(book.Author, 20); a != "" {
@@ -766,7 +807,8 @@ func phase1Skeletons(run *Run, rule LoadedRule, items []ListItem, listURL string
 		BookFailBreaker: bookFailBreaker,
 		NovelIDs:        novelIDs, FillMap: fillMap,
 		TotalRefs: totalRefs, SkippedFilled: skippedFilled, FillTotal: fillTotal, SkippedFresh: skippedFresh,
-		Fatal: fatal,
+		Fatal:     fatal,
+		DeadBooks: deadBooks, SuspiciousBooks: suspiciousBooks, DeadAbort: deadAbort, // R200 探活桶
 	}
 }
 
@@ -887,6 +929,20 @@ func isSoftBlockErrText(err string) bool {
 // 软拦截桶——仅占位失败形态统计（错误页×N）与重试预算自限（连败熔断护栏照常生效）。
 func isErrPageErrText(err string) bool {
 	return strings.Contains(err, "规则错误页命中")
+}
+
+// isDeadProbeErr R200（关关 GetIds 同类）：ID 遍历探活的确定性死链判定。
+// 词根契约：
+//   - isErrPageErrText（「规则错误页命中」R199）——站点策展错误页=书不存在/内容无效，
+//     errPage 先验已在引擎侧把关，此处为 backend 侧同源消费；
+//   - 「http-404」/「http-410」（引擎 assessResult note，经 callEngine detail 括号拼接
+//     透传）——传输层确认页面不存在。403/429/5xx 是瞬态不在此列（限流/封禁走既有
+//     瞬态词表自动恢复路径）。
+func isDeadProbeErr(err string) bool {
+	if isErrPageErrText(err) {
+		return true
+	}
+	return strings.Contains(err, "http-404") || strings.Contains(err, "http-410")
 }
 
 // logCap 并发安全日志条数闸（Task 55-b 自 phase2Fill warnLogged 抽出）：
@@ -2358,17 +2414,27 @@ func runList(run *Run, task TaskRecord, rule LoadedRule, storageMode string) {
 		finalize(run, "failed", "列表页未提取到书籍条目")
 		return
 	}
-	total := len(collected)
+	// ---- Phase 0 后：两阶段管线主干（R200 抽取，list 与 idrange 共用） ----
+	runItemsPipeline(run, rule, storageMode, collected, currentListURL, false,
+		fmt.Sprintf("去重后共 %d 本书待采集", len(collected)))
+}
+
+// runItemsPipeline R200 抽取自 runList 尾段：Phase 1（书目骨架）→ Phase 2（正文填充）
+// → 终态收尾的两阶段管线主干，list 与 idrange 两种任务形态共用。
+// probeMode R200 探活桶开关（仅 idrange=true）：确定性死链/200 空壳独立记账不进
+// failStreak，语义详见 phase1Skeletons 探活分支注释；false（list/single）行为逐字节不变。
+func runItemsPipeline(run *Run, rule LoadedRule, storageMode string, items []ListItem, listURL string, probeMode bool, beginLog string) {
+	total := len(items)
 	zero := 0
 	run.Flush(&TaskFlushFields{Total: &total, Done: &zero})
-	run.Log(fmt.Sprintf("去重后共 %d 本书待采集", total))
+	run.Log(beginLog)
 
 	// ---- Phase 1：书目骨架 ----
 	run.Log(fmt.Sprintf("━━ 阶段 1/2 书目骨架（并发 %d）", BOOK_CONCURRENCY))
-	p1 := phase1Skeletons(run, rule, collected, currentListURL)
+	p1 := phase1Skeletons(run, rule, items, listURL, probeMode)
 	if p1.Fatal != nil { // TS：store 层非唯一冲突错误沿 promise 链冒泡 → catch 收尾
 		run.Log("发生未预期错误: " + truncateRunes(p1.Fatal.Error(), 200))
-		finalize(run, "failed", "任务执行异常")
+		finalize(run, "failed", truncateRunes(p1.Fatal.Error(), 160))
 		return
 	}
 	if reason := stopState(run.TaskID); reason != "" {
@@ -2401,6 +2467,7 @@ func runList(run *Run, task TaskRecord, rule LoadedRule, storageMode string) {
 			finalize(run, "paused", pausedTransientBooksMsg)
 			return
 		}
+		// R200: idrange 全败且无死链中止——区间内全部存疑空壳/规则失效形态，如实报 failed
 		finalize(run, "failed", msg)
 		return
 	}
@@ -2476,7 +2543,31 @@ func runList(run *Run, task TaskRecord, rule LoadedRule, storageMode string) {
 		finalize(run, "partial", fmt.Sprintf("%d 本书 / 正文 %d 章成功，%d 章失败", p1.OKBooks, p2.Filled, p2.Failed))
 		return
 	}
+	if probeMode {
+		finalize(run, "success", fmt.Sprintf("ID 遍历完成：%d 本书入库，正文 %d 章，死链 %d 个，存疑空壳 %d 个", p1.OKBooks, p2.Filled, p1.DeadBooks, p1.SuspiciousBooks))
+		return
+	}
 	finalize(run, "success", fmt.Sprintf("范围采集完成：%d 本书，正文 %d 章", p1.OKBooks, p2.Filled))
+}
+
+// runIdRange R200（关关 GetIds 同类）：ID 遍历模式——无列表页站点的兜底发现形态。
+// targetUrl 须含 {id} 占位符，区间 [idFrom,idTo] 逐 ID 构造书页 URL 直接探活+建骨架，
+// 不走列表页（Phase 0 缺席）。断点续采/增量语义：resume/重发重扫全区间，骨架 upsert
+// 幂等 + tocFastSkip 窗口快进已采书（关关 GetSinceId「自断点后遍历」的等价实现，
+// 且不漏 ID 空洞后补的书）。探活桶语义（dead/suspect 两桶）见 phase1Skeletons 注释；
+// 连续死链达 deadProbeAbortLimit 经 fatal 通道中止防全区间空烧（关关 GetOrderMinId/
+// MaxId 边界探测的防御语义）。
+func runIdRange(run *Run, task TaskRecord, rule LoadedRule, storageMode string) {
+	if task.IdFrom <= 0 || task.IdTo < task.IdFrom || !hasIdPlaceholder(task.TargetURL) {
+		finalize(run, "failed", "ID 遍历参数无效（targetUrl 须含 {id} 占位符，idFrom/idTo 须为有效区间）")
+		return
+	}
+	items := make([]ListItem, 0, task.IdTo-task.IdFrom+1)
+	for id := task.IdFrom; id <= task.IdTo; id++ {
+		items = append(items, ListItem{URL: expandIdPlaceholder(task.TargetURL, id)})
+	}
+	runItemsPipeline(run, rule, storageMode, items, task.TargetURL, true,
+		fmt.Sprintf("ID 遍历模式（关关 GetIds 同类）：区间 %d-%d 共 %d 个候选书页，模板 %s", task.IdFrom, task.IdTo, len(items), task.TargetURL))
 }
 
 // runSingle single 单本模式：复用两阶段管线，一个条目 → 骨架 → 填充；done/total 主口径=章节。
@@ -2484,7 +2575,7 @@ func runList(run *Run, task TaskRecord, rule LoadedRule, storageMode string) {
 func runSingle(run *Run, task TaskRecord, rule LoadedRule, storageMode string) {
 	items := []ListItem{{Title: "", URL: task.TargetURL}}
 	run.Log(fmt.Sprintf("━━ 阶段 1/2 书目骨架（并发 %d）", BOOK_CONCURRENCY))
-	p1 := phase1Skeletons(run, rule, items, "")
+	p1 := phase1Skeletons(run, rule, items, "", false)
 	if p1.Fatal != nil {
 		run.Log("发生未预期错误: " + truncateRunes(p1.Fatal.Error(), 200))
 		finalize(run, "failed", "任务执行异常")
@@ -2667,10 +2758,10 @@ func runTask(taskID int) {
 	// Task 32-b: storageMode（TXT 文件存储模式）随任务参数读出（db.go once 已 ensureColumn，
 	// 旧任务行/异常值统一归一 db）
 	var mode, targetURL, storageMode string
-	var pages, pageFrom, pageTo int
+	var pages, pageFrom, pageTo, idFrom, idTo int
 	var ruleID sql.NullInt64
-	if err := queryOne("SELECT mode, targetUrl, pages, ruleId, storageMode, pageFrom, pageTo FROM ScrapeTask WHERE id = ?",
-		[]any{&mode, &targetURL, &pages, &ruleID, &storageMode, &pageFrom, &pageTo}, taskID); err != nil {
+	if err := queryOne("SELECT mode, targetUrl, pages, ruleId, storageMode, pageFrom, pageTo, idFrom, idTo FROM ScrapeTask WHERE id = ?",
+		[]any{&mode, &targetURL, &pages, &ruleID, &storageMode, &pageFrom, &pageTo, &idFrom, &idTo}, taskID); err != nil {
 		// Task 44-b（P2）：参数读取失败（存储瞬时异常/损坏行存储类不匹配，如 pages 列
 		// 存在历史工具写入的 TEXT 形态）旧版静默 return——此时 pending→running 条件更新
 		// 已完成，无任何 worker 写终态，runner 只轮询 pending、recoverStaleTasks 仅启动
@@ -2687,13 +2778,15 @@ func runTask(taskID int) {
 		storageMode = "db"
 	}
 	task := TaskRecord{ID: taskID, Mode: mode, TargetURL: targetURL, Pages: pages,
-		PageFrom: pageFrom, PageTo: pageTo}
+		PageFrom: pageFrom, PageTo: pageTo, IdFrom: idFrom, IdTo: idTo}
 	if ruleID.Valid {
 		v := int(ruleID.Int64)
 		task.RuleID = &v
 	}
 	rule := loadRule(task.RuleID)
-	if task.Mode == "list" {
+	if task.Mode == "idrange" {
+		run.Log(fmt.Sprintf("任务开始（ID 遍历·两阶段并发）区间: %d-%d，模板: %s", task.IdFrom, task.IdTo, task.TargetURL))
+	} else if task.Mode == "list" {
 		if task.PageFrom > 0 || task.PageTo > 0 || hasPagePlaceholder(task.TargetURL) {
 			start, end := effectivePageRange(task)
 			run.Log(fmt.Sprintf("任务开始（范围采集·两阶段并发）目标: %s，页区间: 第 %d-%d 页",
@@ -2724,6 +2817,8 @@ func runTask(taskID int) {
 	}
 	if task.Mode == "list" {
 		runList(run, task, rule, storageMode)
+	} else if task.Mode == "idrange" {
+		runIdRange(run, task, rule, storageMode)
 	} else {
 		runSingle(run, task, rule, storageMode)
 	}

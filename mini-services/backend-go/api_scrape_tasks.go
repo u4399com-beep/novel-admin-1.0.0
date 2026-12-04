@@ -29,6 +29,7 @@ package main
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -37,7 +38,7 @@ import (
 )
 
 var (
-	scrapeTaskModes    = map[string]bool{"single": true, "list": true}
+	scrapeTaskModes    = map[string]bool{"single": true, "list": true, "idrange": true}
 	scrapeTaskStatuses = map[string]bool{"pending": true, "running": true, "paused": true, "success": true, "partial": true, "failed": true, "canceled": true}
 	// Task 32-b: TXT 文件存储模式白名单（db=仅入库 / txt=仅分章文件 / both=双写）
 	scrapeTaskStorageModes = map[string]bool{"db": true, "txt": true, "both": true}
@@ -106,19 +107,19 @@ func runnerAliveRecent() bool {
 }
 
 // scrapeTaskListCols 列表字段（顺序即 Scan 顺序）
-const scrapeTaskListCols = `"id","ruleId","mode","targetUrl","pages","status","total","done","created","updated","chapters","message","createdAt","updatedAt","chaptersDone","chaptersTotal","storageMode","pageFrom","pageTo"`
+const scrapeTaskListCols = `"id","ruleId","mode","targetUrl","pages","status","total","done","created","updated","chapters","message","createdAt","updatedAt","chaptersDone","chaptersTotal","storageMode","pageFrom","pageTo","idFrom","idTo"`
 
 // scanTaskListItem 一行 → LIST_SELECT 形状 map（字段名与 TS 完全一致）
 // Task 33-b: createdAt/updatedAt 扫描改 any + normalizeMillis —— 历史工具/外部脚本可能
 // 写入 TEXT 存储类时间戳（Task 31 教训），int64 直扫会 500 整个列表接口
 func scanTaskListItem(rows *sql.Rows) (map[string]any, error) {
-	var id, pages, total, done, created, updated, chapters, chaptersDone, chaptersTotal, pageFrom, pageTo int64
+	var id, pages, total, done, created, updated, chapters, chaptersDone, chaptersTotal, pageFrom, pageTo, idFrom, idTo int64
 	var ruleID sql.NullInt64
 	var mode, targetURL, status, message string
 	var createdAtRaw, updatedAtRaw any
 	var storageMode string
 	if err := rows.Scan(&id, &ruleID, &mode, &targetURL, &pages, &status, &total, &done,
-		&created, &updated, &chapters, &message, &createdAtRaw, &updatedAtRaw, &chaptersDone, &chaptersTotal, &storageMode, &pageFrom, &pageTo); err != nil {
+		&created, &updated, &chapters, &message, &createdAtRaw, &updatedAtRaw, &chaptersDone, &chaptersTotal, &storageMode, &pageFrom, &pageTo, &idFrom, &idTo); err != nil {
 		return nil, err
 	}
 	// Task 33-b: TEXT 存储类时间戳容错（无法解析 → 0 → isoFromMillis 零值时间）
@@ -159,6 +160,8 @@ func scanTaskListItem(rows *sql.Rows) (map[string]any, error) {
 		"storageMode":   storageMode,
 		"pageFrom":      pageFrom,
 		"pageTo":        pageTo,
+		"idFrom":        idFrom,
+		"idTo":          idTo,
 	}, nil
 }
 
@@ -268,6 +271,38 @@ func taskPageRangeParams(body map[string]any) (int, int, bool) {
 	return from, to, true
 }
 
+// taskIDRangeParams 提取可选 idFrom/idTo（R200 ID 遍历模式区间，关关 GetIds 同类）。
+// undefined/null/” → (0,false,true)=未设置；提供时需为 1-idRangeMaxID 整数，违反 → ok=false。
+// 区间长度上限（idRangeMaxSpan）由调用方在明确 mode 语境下校验（PUT 单独改区间无 mode 语境）。
+func taskIDRangeParams(body map[string]any) (int, bool, int, bool, bool) {
+	parseBound := func(key string) (int, bool, bool) {
+		val, present := body[key]
+		if !present || val == nil {
+			return 0, false, true
+		}
+		if s, isStr := val.(string); isStr && s == "" {
+			return 0, false, true
+		}
+		f := jsNumber(val)
+		if !numIsInt(f) || f <= 0 || f > idRangeMaxID {
+			return 0, false, false
+		}
+		return int(f), true, true
+	}
+	from, hasFrom, ok1 := parseBound("idFrom")
+	if !ok1 {
+		return 0, false, 0, false, false
+	}
+	to, hasTo, ok2 := parseBound("idTo")
+	if !ok2 {
+		return 0, false, 0, false, false
+	}
+	if hasFrom && hasTo && from > to {
+		return 0, false, 0, false, false
+	}
+	return from, hasFrom, to, hasTo, true
+}
+
 // ruleExists 校验采集规则存在
 func ruleExists(rid int64) (bool, error) {
 	var id int64
@@ -330,7 +365,7 @@ func handleScrapeTasksCreate(w http.ResponseWriter, r *http.Request, _ map[strin
 		mode = jsStringify(body["mode"])
 	}
 	if !scrapeTaskModes[mode] {
-		writeJSON(w, 400, map[string]string{"error": "mode 必须是 single 或 list"})
+		writeJSON(w, 400, map[string]string{"error": "mode 必须是 single、list 或 idrange"})
 		return
 	}
 	target := parseHttpURL(body["targetUrl"], "targetUrl", 500)
@@ -381,6 +416,32 @@ func handleScrapeTasksCreate(w http.ResponseWriter, r *http.Request, _ map[strin
 		return
 	}
 
+	// R200: ID 遍历模式（关关 GetIds 同类）——mode=idrange 时 targetUrl 必含 {id}
+	// 占位符，idFrom/idTo 必填且区间长度 ≤ idRangeMaxSpan（杰奇系 ID 空洞率高，
+	// 全区间探活≈数小时，护栏防误配空烧）；其他模式忽略（接受但不生效，与 pages 同口径）
+	idFrom, idTo := 0, 0
+	if mode == "idrange" {
+		if !hasIdPlaceholder(target.value) {
+			writeJSON(w, 400, map[string]string{"error": "ID 遍历模式的 targetUrl 必须含 {id} 占位符（如 https://www.example.com/book/{id}.html）"})
+			return
+		}
+		var hasFrom, hasTo bool
+		var ok bool
+		idFrom, hasFrom, idTo, hasTo, ok = taskIDRangeParams(body)
+		if !ok {
+			writeJSON(w, 400, map[string]string{"error": fmt.Sprintf("idFrom/idTo 需为 1-%d 的整数，且 idFrom ≤ idTo", idRangeMaxID)})
+			return
+		}
+		if !hasFrom || !hasTo {
+			writeJSON(w, 400, map[string]string{"error": "ID 遍历模式必须提供 idFrom 与 idTo"})
+			return
+		}
+		if idTo-idFrom+1 > idRangeMaxSpan {
+			writeJSON(w, 400, map[string]string{"error": fmt.Sprintf("ID 区间过大（%d 个，上限 %d）：杰奇系站点 ID 空洞率高，建议分批建任务", idTo-idFrom+1, idRangeMaxSpan)})
+			return
+		}
+	}
+
 	var ridArg any
 	if hasRule {
 		ridArg = ruleID
@@ -390,9 +451,9 @@ func handleScrapeTasksCreate(w http.ResponseWriter, r *http.Request, _ map[strin
 	// 8 任务并发 flush 的写高峰下裸 execReturningID 无 busy 重试（其余写路径统一
 	// execRetry 家族），偶发 SQLITE_BUSY 直接 500
 	newID, err := execRetryReturningID(
-		`INSERT INTO "ScrapeTask" ("mode","targetUrl","ruleId","pages","storageMode","status","total","done","chaptersDone","chaptersTotal","created","updated","chapters","message","log","createdAt","updatedAt","pageFrom","pageTo")
-                 VALUES (?,?,?,?,?, 'pending',0,0,0,0,0,0,0,'','',?,?,?,?)`,
-		mode, target.value, ridArg, pages, storageMode, now, now, pageFrom, pageTo,
+		`INSERT INTO "ScrapeTask" ("mode","targetUrl","ruleId","pages","storageMode","status","total","done","chaptersDone","chaptersTotal","created","updated","chapters","message","log","createdAt","updatedAt","pageFrom","pageTo","idFrom","idTo")
+                 VALUES (?,?,?,?,?, 'pending',0,0,0,0,0,0,0,'','',?,?,?,?,?,?)`,
+		mode, target.value, ridArg, pages, storageMode, now, now, pageFrom, pageTo, idFrom, idTo,
 	)
 	if err != nil {
 		failJSON(w, "服务器错误", firstLineErr(err), 500)
@@ -543,7 +604,7 @@ func handleScrapeTaskUpdate(w http.ResponseWriter, r *http.Request, ps map[strin
 	if _, present := body["mode"]; present {
 		mode := jsStringify(body["mode"])
 		if !scrapeTaskModes[mode] {
-			writeJSON(w, 400, map[string]string{"error": "mode 必须是 single 或 list"})
+			writeJSON(w, 400, map[string]string{"error": "mode 必须是 single、list 或 idrange"})
 			return
 		}
 		sets = append(sets, `"mode" = ?`)
@@ -610,6 +671,21 @@ func handleScrapeTaskUpdate(w http.ResponseWriter, r *http.Request, ps map[strin
 		if toPresent && to > 0 {
 			sets = append(sets, `"pageTo" = ?`)
 			args = append(args, to)
+		}
+	}
+	// R200: ID 遍历区间（条件更新；null/'' = 不写，与 pageFrom/pageTo 同口径——绝不静默清零）。
+	// 两者都提供且合法才写（只提供一个不写：区间写一半会破坏 from≤to 契约）。
+	_, idfPresent := body["idFrom"]
+	_, idtPresent := body["idTo"]
+	if idfPresent || idtPresent {
+		idFrom, hasFrom, idTo, hasTo, idOK := taskIDRangeParams(body)
+		if !idOK || hasFrom != hasTo || (hasFrom && idTo-idFrom+1 > idRangeMaxSpan) {
+			writeJSON(w, 400, map[string]string{"error": fmt.Sprintf("idFrom/idTo 需为 1-%d 的整数、idFrom ≤ idTo 且区间长度 ≤ %d（两键须同时提供）", idRangeMaxID, idRangeMaxSpan)})
+			return
+		}
+		if hasFrom && hasTo {
+			sets = append(sets, `"idFrom" = ?`, `"idTo" = ?`)
+			args = append(args, idFrom, idTo)
 		}
 	}
 	if len(sets) == 0 {

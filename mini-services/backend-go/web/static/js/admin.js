@@ -460,6 +460,13 @@
     var storageBadge = '';
     if (t.storageMode === 'txt') storageBadge = ' <span class="adm-badge adm-badge-outline" title="正文存为一章一 TXT 文件">TXT</span>';
     else if (t.storageMode === 'both') storageBadge = ' <span class="adm-badge adm-badge-neutral" title="数据库+TXT 文件双写">双写</span>';
+    // R200: ID 遍历区间徽章（idrange 任务标出 ID 区间）
+    var idRangeBadge = '';
+    if (t.mode === 'idrange') {
+      var idf = (t.idFrom && t.idFrom > 0) ? t.idFrom : '?';
+      var idt = (t.idTo && t.idTo > 0) ? t.idTo : '?';
+      idRangeBadge = ' <span class="adm-badge adm-badge-outline" title="ID 遍历区间（关关 GetIds 同类）：' + idf + '-' + idt + '">' + idf + '-' + idt + '</span>';
+    }
     // R104: 范围采集起止页徽章（占位符或显式起止页时标出页区间）
     var rangeBadge = '';
     if (t.mode === 'list') {
@@ -472,7 +479,7 @@
     }
     return '<tr data-task-id="' + t.id + '" data-mode="' + escapeHtml(t.mode) + '" data-url="' + escapeHtml(t.targetUrl) + '" data-pages="' + escapeHtml(t.pages) + '" data-rule-id="' + escapeHtml(ruleIdAttr) + '" data-page-from="' + escapeHtml(t.pageFrom || 0) + '" data-page-to="' + escapeHtml(t.pageTo || 0) + '">' +
       '<td class="tabular-nums text-neutral-500">' + t.id + '</td>' +
-      '<td>' + (t.mode === 'list' ? '<span class="adm-badge adm-badge-neutral">范围</span>' : '<span class="adm-badge adm-badge-outline">单本</span>') + storageBadge + rangeBadge + '</td>' +
+      '<td>' + (t.mode === 'list' ? '<span class="adm-badge adm-badge-neutral">范围</span>' : (t.mode === 'idrange' ? '<span class="adm-badge adm-badge-neutral">ID遍</span>' : '<span class="adm-badge adm-badge-outline">单本</span>')) + storageBadge + rangeBadge + idRangeBadge + '</td>' +
       '<td>' + name + '</td>' +
       '<td class="adm-cell-url"><span title="' + escapeHtml(t.targetUrl) + '">' + escapeHtml(t.targetUrl) + '</span>' +
         (t.message ? '<span class="block truncate text-[11px] text-neutral-400" title="' + escapeHtml(t.message) + '">' + escapeHtml(t.message) + '</span>' : '') + '</td>' +
@@ -637,10 +644,14 @@
     var modeSel = $('#adm-new-mode');
     modeSel.addEventListener('change', function () {
       var isList = modeSel.value === 'list';
+      var isIdRange = modeSel.value === 'idrange'; // R200
       $('#adm-new-pages-wrap').classList.toggle('hidden', !isList);
       $('#adm-new-pf-wrap').classList.toggle('hidden', !isList);   // R104
       $('#adm-new-pt-wrap').classList.toggle('hidden', !isList);   // R104
       $('#adm-new-range-hint').classList.toggle('hidden', !isList); // R104
+      $('#adm-new-idf-wrap').classList.toggle('hidden', !isIdRange); // R200
+      $('#adm-new-idt-wrap').classList.toggle('hidden', !isIdRange); // R200
+      $('#adm-new-idrange-hint').classList.toggle('hidden', !isIdRange); // R200
     });
     var createTaskBtn = $('#adm-new-submit');
     createTaskBtn.addEventListener('click', withBusy(createTaskBtn, async function () {
@@ -653,6 +664,18 @@
         if (pages < 1 || pages > 999) return toast('列表页数需为 1-999 的整数', 'err');
       }
       var body = { mode: mode, targetUrl: url, pages: pages };
+      // R200: ID 遍历模式（{id} 占位符 + 必填区间；前端仅做确定性校验，区间/占位符
+      // 后端保存端同口径把关，连续死链中止在 worker 层）
+      if (mode === 'idrange') {
+        if (url.indexOf('{id}') < 0) return toast('ID 遍历模式的目标 URL 必须含 {id} 占位符（如 /book/{id}.html）', 'err');
+        var idf = Math.floor(Number($('#adm-new-idf').value) || 0);
+        var idt = Math.floor(Number($('#adm-new-idt').value) || 0);
+        if (idf < 1 || idt < 1) return toast('ID 遍历模式必须填写起始 ID 与结束 ID', 'err');
+        if (idf > idt) return toast('起始 ID 不能大于结束 ID', 'err');
+        if (idt - idf + 1 > 20000) return toast('ID 区间过大（上限 20000 个）：杰奇系站点 ID 空洞率高，请分批建任务', 'err');
+        body.idFrom = idf;
+        body.idTo = idt;
+      }
       // R104: 起止页可选（留空 = 旧语义从第 1 页采到页数上限）
       if (mode === 'list') {
         var pf = Math.floor(Number($('#adm-new-pf').value) || 0);

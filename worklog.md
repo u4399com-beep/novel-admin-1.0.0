@@ -6464,3 +6464,20 @@ Stage Summary:
 - 关关错误页特征契约全链落地：DB 列→装载→透传→引擎先验→分类契约→失败统计/巡检诊断，backend 五文件+引擎三文件闭环；测试双绿+E2E 三验（对照/命中/全链 mirror-check）。
 - 移交下一轮：①admin 规则面板 errPage 编辑 UI（API 层已完备，前端待接）②观测期策展首批真实签名（生产遇软 404 抓形态入库）③GetIds ID 遍历模式（移植评估优先级②）待指令④push 仍需新 PAT（f05e4ae+R199 两提交积压本地）。
 - 【push 清偿】用户提供新 PAT，ba8ab93（R199 全量：引擎先验+backend 全链+admin errPage UI+第 5 次回卷对账）推成实证 ls-remote=ba8ab93db3e...；积压清零（R198 f05e4ae 已灭失并入本提交），谱系本地=远程=R199。
+
+---
+Task ID: R200-getids-idrange
+Agent: Z.ai Code (main)
+Task: 用户令「对以上真实缺口进行修补完善优化」——关关内容防护层四同心圆真实缺口②：GetIds ID 遍历任务形态（mode=idrange，无列表页站点兜底发现形态，工作量中）。
+
+Work Log:
+- 【契约设计】ScrapeTask 新列 idFrom/idTo（INTEGER 0=未设置，ensureColumn 幂等，仅 mode=idrange 消费）；targetUrl 须含 {id} 占位符（与 R104 {page} 同构——parseHttpURL 规范化把花括号编码为 %7B/%7D，识别与展开双形态含编码形，pagination.go 新增 idPlaceholderForms/hasIdPlaceholder/expandIdPlaceholder 对齐 pagePlaceholderForms 先例）。关关 GetIds 三函数映射：区间遍历=GetOrderMinId/MaxId 边界语义的防御版（连续死链 deadProbeAbortLimit=60 中止防全区间空烧）；重发/恢复重扫全区间+骨架 upsert 幂等+tocFastSkip 窗口快进=GetSinceId「自断点后遍历」增量语义的等价实现（且不漏 ID 空洞后补的书）。
+- 【管线抽取】runList 尾段（Phase 1 骨架→Phase 2 填充→终态收尾 ~120 行）抽取为 runItemsPipeline（items/listURL/probeMode/beginLog 四新参），runList 与 runIdRange 两形态共用；phase1Skeletons 加 probeMode 形参——探活桶仅在 idrange 启用：①确定性死链（isDeadProbeErr=http-404/http-410 note 透传+R199「规则错误页命中」词根）独立 dead 桶不计 failStreak（防死链密集区误触连败熔断）连续 60 触发 fatal 中止；②200 空壳（softBlock）存疑桶不判 dead 不进 failStreak（限流瞬态与软 404 不可分，宁多抓不漏采）；③其余既有失败路径逐字节不变。probeMode=false（list/single）行为零变化（audit49b/worker_tocfast 两测试调用点补 false）。
+- 【API】scrapeTaskModes 白名单+idrange；POST 三重校验（{id} 占位符/区间必填/长度 ≤ idRangeMaxSpan=20000 护栏——杰奇 ID 空洞率高全区间探活≈数小时防误配空烧）；PUT 条件更新（idFrom/idTo 两键须同时提供防写半区间，null/''=不写与 pageFrom/pageTo 同口径）；GET 出参 idFrom/idTo 透出。绕坑实录：sed/grep 终端显示吞「[m」序列（scrapeTaskModes[mode] 显示为 scrapeTaskModesode]），bun 原始字节 hex 核验文件无损后用 Edit 真实字符串编辑。
+- 【admin UI】新建任务表单 mode 下拉+「ID 遍历」选项+起始/结束 ID 输入框+说明段（404 跳过/连续 60 死链中止/区间上限/重扫增量语义），三框显隐联动；前端确定性校验（{id} 存在/区间合法/上限 2 万）；任务表 mode 徽章三态（Go 模板+JS taskRowHtml 双侧）+ID 区间徽章「100-102」（对齐 rangeBadge 先例）。
+- 【验证】全量 test 63.4s 绿+vet 零输出+gofmt 归一；API 四验（缺 {id}/缺区间/区间超限/合法创建 400×3+200×1 全对）；live 双验全链（API 建 task 22 + UI 建 task 23/24：模板编码形 %7Bid%7d 正确展开→引擎真实 404→[id-dead] 死链桶日志三条→不计 failStreak 无熔断正常走完→「无书籍采集成功」failed 终态；「ID遍 100-102」徽章渲染实证；console 零错误）；测试任务全部清理。
+- 【环境】运行中二进制热替换（bin/backend-go 重编译 20.6MB）；web 资源文件系统解析实时生效零编译。
+
+Stage Summary:
+- 关关 GetIds ID 遍历任务形态全链落地：schema 两列→{id} 占位符双形态→管线抽取共用→探活三桶（dead/suspect/既有失败）→API 三重护栏→admin UI 全语义，live 双验闭环。至此四同心圆「真实缺口」两件全部闭合（错误页特征 R199+ID 遍历 R200），关关内容防护层移植面达 100%（剩余均为「更强等价不移植」与「两侧同界不可自动化」）。
+- 移交下一轮：①观测 idrange 首次真实命中案例（选一个杰奇系在线站点建小区间任务实证建库）②GetIds 遍历的「区间续扫」若生产需要可评估 lastId 游标列（当前重扫+快进等价零漏采）③push 待新 PAT（R200 一提交积压）。

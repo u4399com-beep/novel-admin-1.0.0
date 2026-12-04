@@ -111,7 +111,7 @@ type ChapterData struct {
 // TaskRecord 任务记录的业务字段子集（ScrapeTask 行）
 type TaskRecord struct {
 	ID        int
-	Mode      string // single | list
+	Mode      string // single | list | idrange
 	TargetURL string
 	Pages     int
 	RuleID    *int // null = 未使用规则
@@ -119,6 +119,13 @@ type TaskRecord struct {
 	// 占位符替换为页码；未含时仍走规则 paginationTemplate/猜测变体。
 	PageFrom int
 	PageTo   int
+	// R200（关关 GetIds 同类）：ID 遍历模式区间（mode=idrange 专用）。TargetURL 含
+	// {id} 占位符时每本书页 URL = 占位符替换为 ID，区间 [idFrom,idTo] 逐个探活；
+	// 0=未设置（非 idrange 模式恒 0）。断点续采/增量语义：resume/重发重扫全区间，
+	// 骨架 upsert 幂等 + tocFastSkip 窗口快进已采书，成本可控（关关 GetSinceId
+	// 「自断点后遍历」的等价实现，且不漏 ID 空洞后补的书）。
+	IdFrom int
+	IdTo   int
 }
 
 // TaskFlushFields Run.Flush 可写回的任务进度字段（全部为 ScrapeTask 标量列；
