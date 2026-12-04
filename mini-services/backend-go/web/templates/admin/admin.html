@@ -168,6 +168,14 @@
           <div class="flex items-center justify-between"><span>正文页规则 chapterRule</span><button type="button" class="adm-btn-xs" data-act="rule-fmt" data-target="adm-rule-chapter">格式化 JSON</button></div>
           <textarea id="adm-rule-chapter" class="adm-input adm-mono" rows="4" placeholder='{"titleSelector":"h1","contentSelector":"#content"}'></textarea>
         </div>
+        <div class="adm-field">
+          <div>错误页特征 errPage（可选，每行一条正则，各阶段至多 16 条、单条 256 字符）——站点策展的确定性错误页签名：命中即该阶段按失败处理不产出数据（软 404/书不存在/内容已删/防采集提示），杜绝错误页上的垃圾链接被选择器误吸入库。留空 = 该阶段不检测。正则不区分大小写，语法错误保存时会收到明确报错。</div>
+          <div class="mt-1 grid gap-x-4 gap-y-2 sm:grid-cols-3">
+            <label class="adm-field !mb-0">列表页（PubIndexErr 同类）<textarea id="adm-rule-err-list" class="adm-input adm-mono" rows="3" placeholder="页面上有错误信息提示..."></textarea></label>
+            <label class="adm-field !mb-0">书籍页（NovelErr 同类）<textarea id="adm-rule-err-info" class="adm-input adm-mono" rows="3" placeholder="书不存在|书籍未找到"></textarea></label>
+            <label class="adm-field !mb-0">正文页（PubContentErr 同类）<textarea id="adm-rule-err-chapter" class="adm-input adm-mono" rows="3" placeholder="内容加载失败|章节不存在"></textarea></label>
+          </div>
+        </div>
         <label class="adm-field block">备注 notes<textarea id="adm-rule-notes" class="adm-input" rows="2" placeholder="站点结构说明、注意事项等"></textarea></label>
       </div>
       <div class="mt-3 flex justify-end gap-2">

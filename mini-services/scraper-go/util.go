@@ -6,6 +6,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -162,6 +163,100 @@ func sanitizeRule(keys []string, raw any) map[string]string {
 }
 
 // ruleMapKeys 已删除（Task 46-a 清理：无调用点的死代码）
+
+// ==================== 规则级错误页特征（R199，关关 9.3.8B5 REA 移植） ====================
+//
+// 关关契约（Rules/*.xml RuleConfigInfo）：每规则显式声明三类错误页特征——NovelErr（书页
+// 不存在）/ PubIndexErr（目录/列表错误）/ PubContentErr（正文页无效），fetch 后先验特征
+// 再抽取，命中即判该阶段失败。我方对应映射：errPage.info / errPage.list / errPage.chapter。
+//
+// 定位边界（与既有三层通用检测互斥不重叠）：challenge.go 四层检测管「通用挑战/WAF 壳」；
+// softBlock 档案管「200 空壳」（提取全空的统计形态）；本层只装「站点特有人工策展」的
+// 确定性错误页（软 404/内容已删/防采集提示页——页面结构完整、通用检测全过、但内容层
+// 是错误页）。空配置=无检测，全部存量规则行为不变。
+//
+// 请求形态：errPage 键挂 rule 映射——/api/test 在 rule 包装层（{listRule:…, errPage:…}），
+// /api/chapter 在扁平 chapterRule 层（backend engineRuleBody 统一挂载，sanitizeRule 只取
+// 已知键不冲突，故须在 sanitize 前从原始 map 读取）。
+
+// errPageMaxPerStage 单阶段特征上限（backend 保存端/装载端同口径）
+const errPageMaxPerStage = 16
+
+// errPageMaxPatternRunes 单条特征长度上限（策展正则无需长；RE2 线性复杂度无回溯风险）
+const errPageMaxPatternRunes = 256
+
+// errPageRules 编译后的三阶段特征集（nil 切片=该阶段无检测）
+type errPageRules struct {
+	list    []*regexp.Regexp // 列表/目录页（PubIndexErr 同类）
+	info    []*regexp.Regexp // 书页（NovelErr 同类）
+	chapter []*regexp.Regexp // 正文页（PubContentErr 同类）
+}
+
+// parseErrPageRules 从 rule 映射读 errPage 键并编译。防御口径：坏特征绝不拖垮请求——
+// 非对象/类型错静默跳过；单条非字符串/超长截断/非法正则跳过并收集警告透传 warnings
+// （策展错误在调用方可观测）；每阶段超限截断。
+func parseErrPageRules(ruleMap any) (errPageRules, []string) {
+	var out errPageRules
+	warns := []string{}
+	m, ok := ruleMap.(map[string]any)
+	if !ok {
+		return out, warns
+	}
+	raw, ok := m["errPage"].(map[string]any)
+	if !ok {
+		return out, warns
+	}
+	compileStage := func(stage string, dst *[]*regexp.Regexp) {
+		arr, ok := raw[stage].([]any)
+		if !ok {
+			return
+		}
+		for i, p := range arr {
+			if len(*dst) >= errPageMaxPerStage {
+				warns = append(warns, fmt.Sprintf("errPage.%s 特征超过 %d 条上限，其余忽略", stage, errPageMaxPerStage))
+				break
+			}
+			s, ok := p.(string)
+			if !ok {
+				warns = append(warns, fmt.Sprintf("errPage.%s 第 %d 条非字符串，跳过", stage, i+1))
+				continue
+			}
+			s = strings.TrimSpace(s)
+			if s == "" {
+				continue
+			}
+			if len([]rune(s)) > errPageMaxPatternRunes {
+				s = string([]rune(s)[:errPageMaxPatternRunes])
+				warns = append(warns, fmt.Sprintf("errPage.%s 第 %d 条超长截断至 %d rune", stage, i+1, errPageMaxPatternRunes))
+			}
+			re, err := regexp.Compile("(?i)" + s)
+			if err != nil {
+				warns = append(warns, fmt.Sprintf("errPage.%s 第 %d 条正则非法（%s），跳过", stage, i+1, truncateStr(err.Error(), 80)))
+				continue
+			}
+			*dst = append(*dst, re)
+		}
+	}
+	compileStage("list", &out.list)
+	compileStage("info", &out.info)
+	compileStage("chapter", &out.chapter)
+	return out, warns
+}
+
+// matchErrPage 对页面 HTML 逐条匹配（(?i) 编译时注入），返回首个命中的特征原文；
+// 无命中返回 ""。调用方按「命中即该阶段失败」消费（关关先验错误页再抽取语义——
+// 杜绝错误页上的垃圾链接/标题被选择器误吸入库）。
+func matchErrPage(pats []*regexp.Regexp, html string) string {
+	if len(pats) == 0 || html == "" {
+		return ""
+	}
+	for _, re := range pats {
+		if re.MatchString(html) {
+			return strings.TrimPrefix(re.String(), "(?i)")
+		}
+	}
+	return ""
+}
 
 // ==================== 字段解析工具 ====================
 

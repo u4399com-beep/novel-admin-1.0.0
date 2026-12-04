@@ -38,6 +38,7 @@ type seedRule struct {
 	ListRule    string `json:"listRule"`
 	BookRule    string `json:"bookRule"`
 	ChapterRule string `json:"chapterRule"`
+	ErrPage     string `json:"errPage"`     // R199: 规则级错误页特征 JSON（{"list"/"info"/"chapter":[正则...]}；空=无检测）
 	MirrorHosts string `json:"mirrorHosts"` // P3-2: 规则级镜像域名（逗号分隔；空=单域）
 	Notes       string `json:"notes"`
 }
@@ -209,10 +210,10 @@ func seedIfEmpty() error {
 			// CURRENT_TIMESTAMP」（TEXT > INTEGER 比较错位 + int64 Scan 炸 500，
 			// 本库 ScrapeRule.updatedAt 文本行实证即源于此处）。改为显式毫秒参数。
 			_, err := exec(`INSERT INTO "ScrapeRule"
-                                ("id","name","siteUrl","enabled","charset","proxy","insecureTLS","cookies","listRule","bookRule","chapterRule","mirrorHosts","notes","createdAt","updatedAt")
-                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+                                ("id","name","siteUrl","enabled","charset","proxy","insecureTLS","cookies","listRule","bookRule","chapterRule","errPage","mirrorHosts","notes","createdAt","updatedAt")
+                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 				r.ID, r.Name, r.SiteURL, boolInt(r.Enabled), r.Charset, r.Proxy, boolInt(r.InsecureTLS), r.Cookies,
-				r.ListRule, r.BookRule, r.ChapterRule, r.MirrorHosts, r.Notes, nowMillis(), nowMillis())
+				r.ListRule, r.BookRule, r.ChapterRule, r.ErrPage, r.MirrorHosts, r.Notes, nowMillis(), nowMillis())
 			if err != nil {
 				return err
 			}

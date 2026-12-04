@@ -247,7 +247,7 @@
         '<td>' + escapeHtml(r.charset) + '</td>' +
         '<td class="adm-cell-url">' + (r.proxy ? escapeHtml(r.proxy) : '<span class="text-neutral-300">—</span>') + (r.mirrorHosts ? ' <span class="adm-badge adm-badge-outline" title="镜像：' + escapeHtml(r.mirrorHosts) + '">镜+' + escapeHtml(String(r.mirrorHosts).split(',').length) + '</span>' : '') + '</td>' +
         '<td>' + (r.insecureTLS ? '<span class="text-amber-600">✓</span>' : '<span class="text-neutral-300">—</span>') + '</td>' +
-        '<td>' + (r.cookies ? '<span class="text-amber-600" title="已配置静态 cookie 底座">✓</span>' : '<span class="text-neutral-300">—</span>') + '</td>' +
+        '<td>' + (r.cookies ? '<span class="text-amber-600" title="已配置静态 cookie 底座">✓</span>' : '<span class="text-neutral-300">—</span>') + errPageBadge(r.errPage) + '</td>' +
         '<td class="adm-cell-note" title="' + escapeHtml(r.notes) + '">' + escapeHtml(r.notes) + '</td>' +
         '<td class="whitespace-nowrap text-right">' +
           '<button type="button" class="adm-btn-xs" data-act="rule-mirror-check" data-id="' + escapeHtml(r.id) + '" title="镜像域名内容一致性检测（P3-2）">镜像</button> ' +
@@ -255,6 +255,24 @@
           '<button type="button" class="adm-btn-xs adm-danger" data-act="rule-del" data-id="' + escapeHtml(r.id) + '" data-name="' + escapeHtml(r.name) + '">删除</button>' +
         '</td></tr>';
     }).join('');
+  }
+
+  // R199: errPage 错误页特征条数（对象形态 {list/info/chapter:[正则...]}，空={})
+  function errPageCount(ep) {
+    if (!ep || typeof ep !== 'object') return 0;
+    var n = 0;
+    ['list', 'info', 'chapter'].forEach(function (k) { if (Array.isArray(ep[k])) n += ep[k].length; });
+    return n;
+  }
+
+  // R199: 规则表错误页特征徽章（对齐「镜+N」先例：错+N，悬浮列出三阶段分布）
+  function errPageBadge(ep) {
+    var n = errPageCount(ep);
+    if (!n) return '';
+    var dist = ['list', 'info', 'chapter'].map(function (k) {
+      return k + ' ' + (Array.isArray(ep[k]) ? ep[k].length : 0);
+    }).join(' / ');
+    return ' <span class="adm-badge adm-badge-outline" title="已配错误页特征 ' + n + ' 条（' + dist + '）：命中即该阶段按失败处理，不产出数据">错+' + n + '</span>';
   }
 
   // E19（61-R4）: 规则健康单元格（health 为 nil=未巡检；lastOK=健康连击；否则红连败+备注悬浮）
@@ -326,6 +344,12 @@
     $('#adm-rule-enabled').checked = initial ? initial.enabled !== false : true;
     $('#adm-rule-insecure').checked = initial ? initial.insecureTLS === true : false;
     $('#adm-rule-notes').value = initial ? (initial.notes || '') : '';
+    // R199: 错误页特征装载（对象形态拆回每行一条正则；新建时三框清空）
+    var ep = (initial && initial.errPage && typeof initial.errPage === 'object') ? initial.errPage : {};
+    function epToText(arr) { return Array.isArray(arr) ? arr.join('\n') : ''; }
+    $('#adm-rule-err-list').value = epToText(ep.list);
+    $('#adm-rule-err-info').value = epToText(ep.info);
+    $('#adm-rule-err-chapter').value = epToText(ep.chapter);
     $('#adm-rule-list').value = initial ? JSON.stringify(initial.listRule || {}, null, 2) : '{}';
     $('#adm-rule-book').value = initial ? JSON.stringify(initial.bookRule || {}, null, 2) : '{}';
     $('#adm-rule-chapter').value = initial ? JSON.stringify(initial.chapterRule || {}, null, 2) : '{}';
@@ -361,13 +385,37 @@
       return toast('规则 JSON 无效：' + (e && e.message ? e.message : '请检查语法'), 'err');
     }
 
+    // R199: 错误页特征收集（每行一条，trim+去空行；前端仅做条数/长度确定性校验，
+    // 正则语法由后端保存端把关——RE2 与 JS RegExp 方言有差异，前端不重复编译）
+    function parseErrPageField(taId, label) {
+      var lines = $('#' + taId).value.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; });
+      if (lines.length > 16) throw new Error(label + ' 至多 16 条（当前 ' + lines.length + ' 条）');
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].length > 256) throw new Error(label + ' 第 ' + (i + 1) + ' 条超过 256 字符');
+      }
+      return lines;
+    }
+    var errPage;
+    try {
+      var epList = parseErrPageField('adm-rule-err-list', '错误页特征·列表页');
+      var epInfo = parseErrPageField('adm-rule-err-info', '错误页特征·书籍页');
+      var epChapter = parseErrPageField('adm-rule-err-chapter', '错误页特征·正文页');
+      errPage = {};
+      if (epList.length) errPage.list = epList;
+      if (epInfo.length) errPage.info = epInfo;
+      if (epChapter.length) errPage.chapter = epChapter;
+    } catch (e) {
+      return toast(e && e.message ? e.message : '错误页特征填写无效', 'err');
+    }
+
     var body = {
       name: name, siteUrl: siteUrl, enabled: $('#adm-rule-enabled').checked,
       charset: $('#adm-rule-charset').value, proxy: proxy,
       cookies: $('#adm-rule-cookies').value.trim(),
       mirrorHosts: $('#adm-rule-mirror').value.trim(),
       insecureTLS: $('#adm-rule-insecure').checked, notes: $('#adm-rule-notes').value,
-      listRule: listRule, bookRule: bookRule, chapterRule: chapterRule
+      listRule: listRule, bookRule: bookRule, chapterRule: chapterRule,
+      errPage: errPage // 总是提供（空对象=清空全部特征，表单所见即所得）
     };
     if (idVal) body.id = Number(idVal); // PUT 传完整对象含 id
     try {

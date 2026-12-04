@@ -6429,3 +6429,37 @@ Work Log:
 Stage Summary:
 - 关关 REA 闭环：规则契约/行为配置/核心管线全解读；三防护（占位填充/章题清洗/短正文留痕）移植落库链唯一汇聚点，测试+实战双验证；Go 工具链与本地谱系双重建。
 - 移交下一轮：①观测 [R197 占位填充] 首次真实触发案例（源站防采集充数形态留证）②关关剩余可移植项评估：规则级错误页特征（NovelErr 契约，需 schema 扩展）、ID 遍历采集模式（GetIds，无列表页站点兜底）③/Go 工具链若再灭失按本条目路径 3 分钟重建。
+
+---
+Task ID: R198-lineage-reconcile-4
+Agent: Z.ai Code (main)
+Task: 移交单称 R197 push 遗留（本地提交 0f641ce 待推）→ 清偿状态核查 + 主问「关关内容防护层我方是否可以完全移植」评估。
+
+Work Log:
+- 【遗留清偿核查】远程 main 实测 = 99a0a10 = R197 本尊（R195 b74cc0e/R196 3eb9cc6 俱在位）——0f641ce 为 R197 会话内重提交前的旧哈希，push 实际早已落地，移交单过时。GitHub 网络间歇（ls-remote 一次 120s 超时/fetch 一次 131s 连接失败/浅 fetch depth=60 重试一次成功）；教训：管道后 $? 取的是 tail 退出码须用 PIPESTATUS（本轮 fetch_exit=0 假绿实证）。
+- 【孪生第四次回卷对账】本地 .git 被沙箱整体回卷至 4260b32（R150 amend 超集，reflog 无 R195+ 痕迹），R195/R196/R197 内容以未提交工作树形态幸存（13 文件）；救援副本至 /tmp/r197rescue 后逐文件与 origin/main 比对 11/11 零漂移（三防护/seed/worklog/server.py 俱在），bin/backend-go+bin/scraper-go 与远程一致 → reset --hard origin/main 纯哈希搬家，status 净（工作树 gofmt tab 归一与 server.py R195 回植版均为远程既有态非漂移）。
+- 【环境】Go 工具链再灭（/home/z/go-sdk 清空，R197 同族）本轮未重建（无编译需求，双二进制幸存且在跑）；服务 :3000 backend-go/:3030 scraper-go 在位，db/custom.db 幸存。
+- 【主问评估·关关防护层四同心圆】①已移植三件：CompareToChapter 1-4→isPlaceholderDupFill（worker.go:1986）/ClearSuffix+zybooklistgjz 垃圾词表→sanitizeChapterTitle（cleanx.go:151）/EmptyChapter+MinChapterTextLength→minChapterTextWarn（limits.go:17）。②已有更强等价八件（移植即倒退）：Interval 6s 固定 vs AIMD 1200ms-8s+域槽、UA Baiduspider 单伪装 vs 三层指纹车道+UA-CH 治理、HttpTimeOut 20s vs 预算化超时、CooKies 静态 vs R53 底座+人工过验通道、PubContentText_PageGet vs fetchChapterPaged、EqualsChapter/CheckRepeat vs 去重先于截断+唯一约束、checktxt_log vs t2s+全库校验、EmptyChapter vs 空壳检测+骨架续传。③可移植待做两件：规则级错误页特征（NovelErr/PubIndexErr/PubContentErr——seed 规则对象现 11 键无此列，加列+list/info/chapter 三管线挂匹配，工作量小）+GetIds ID 遍历（GetOrderMinId/MaxId/GetSinceId 无列表页兜底，任务形态加一种，工作量中）；条件移植 en64hunxiaoclass 字符混淆按站点驱动。④不可自动化两侧同界：验证码（kelexs/cunshu/dwxwc GoEdge，关关自身亦靠人工过验 cookie）、87 字段 XML DSL+GUI 调度（架构代差不 1:1，FilterPattern 四元组语义按需吸收）。
+
+Stage Summary:
+- R197 push 遗留确认清偿（远程头=R197）；孪生第四次回卷零漂移对账闭环，无内容差异待推。
+- 「完全移植」判定：内容正确性防护面可以完全覆盖且主面已闭合（R197 后 1727 章零误伤/ruleHealth 16/19）；87 字段 DSL 1:1 不追求；补边优先级=错误页特征→GetIds→混淆按站点。
+- 移交下一轮：①错误页特征动工需 schema 加列决策（是否入本轮）②观测 R197 占位填充首次真实触发 ③venv-old 在远程 .gitignore 无忽略行（R195 canonical），保持 untracked 不入库。
+
+---
+Task ID: R199-guanguan-errpage
+Agent: Z.ai Code (main)
+Task: 用户令「开始本轮动工」——关关内容防护层移植评估补边优先级①：规则级错误页特征（NovelErr/PubIndexErr/PubContentErr 契约移植，schema 加列+三管线挂匹配）。
+
+Work Log:
+- 【契约设计】ScrapeRule 新列 errPage（TEXT JSON {"list"/"info"/"chapter":[正则...]}，''=无检测，存量规则行为不变）；映射关关三态 list=PubIndexErr/info=NovelErr/chapter=PubContentErr。与既有检测层定位边界：challenge 四层=通用 WAF 壳、softBlock=200 空壳统计形态、errPage=站点特有人工策展确定性错误页（软404/内容已删/防采集提示）。上限三处同口径（16 条/阶段、256 rune/条，RE2 线性无回溯风险）。
+- 【引擎侧】util.go parseErrPageRules（sanitize 前从原始 rule map 读 errPage 键，坏特征跳过+警告透传不拖垮请求）+matchErrPage；handlers.go handleTest 三阶段先验（仅该阶段规则在用才查，组合调用互不误伤；HTTP 200+ok:false 契约——页面已取到内容层拒收，与传输失败 502 区分）+handleChapter 扁平层同构（chapterContentApi 命中分支无 HTML 载体天然不适用）；命中即该阶段失败不产出数据——关关「先验错误页再抽取」语义，杜绝错误页垃圾链接被选择器误吸入库。
+- 【backend 侧】typesx.go ErrPageRules+Empty/toMap、storex.go loadRule 装载+safeParseErrPage（坏 JSON 静默降级零值）、db.go ensureColumn 幂等加列、seed.go seedRule.ErrPage+INSERT 16 列、engineclient.go engineRuleBody copy-on-write 并入 rule 映射（/api/test 包装层+/api/chapter 扁平层统一挂载，空配置不改写行为逐字节不变）、worker.go isErrPageErrText 分类契约词根（不入 isTransientScrapeErr 瞬态词表=不转 paused 自动恢复/不缩车道）+failErrPage 失败形态桶（「错误页×N」汇总）+ruleHealth 巡检 note 自动透出精确诊断。
+- 【API】GET /api/scrape-rules 出参 errPage 对象形态；POST/PUT 保存端校验（对象/字符串数组/上限/逐条正则编译非法直接 400——策展质量保存端把关，引擎端静默跳过属纵深防御）+部分更新保留旧值语义（与 mirrorHosts 同口径）；INSERT 16 参对齐防 R189 notes 错位教训。
+- 【试点策略·诚实零签名】jianpanxs 假书页两代理探针均传输层失败（池内出口当前死口，proxywatch 自管范围）；先验证据（R196）硬 403/404 已由状态码层覆盖——无规则实测出软 404，不虚构签名。签名策展=「观察即策展」运营循环（生产遇软 404 抓形态入库），机制完备等待真实形态。
+- 【验证】backend 全量 64.8s 绿+scraper-go 51.9s 绿+vet 零输出+gofmt 归一（触碰八文件）；引擎 E2E：对照（无 errPage）ok:true / 策展签名命中 ok:false+error=规则错误页命中+errorPageStage=list；全链生产路径实证：临时规则（errPage.info=["Example\s+Domain"]，siteUrl=example.com 镜像 example.org）→mirror-check→loadRule→engineRuleBody→引擎命中→verdict=dead+detail 全文透出→DELETE 清理；双服务热替换（kill 子进程 run.sh 循环重生 9506/9512）+health ok/dbOk=true。
+- 【环境】Go 工具链重装（/home/z/go-sdk，aliyun 镜像秒级，R197 同路径）。
+
+Stage Summary:
+- 关关错误页特征契约全链落地：DB 列→装载→透传→引擎先验→分类契约→失败统计/巡检诊断，backend 五文件+引擎三文件闭环；测试双绿+E2E 三验（对照/命中/全链 mirror-check）。
+- 移交下一轮：①admin 规则面板 errPage 编辑 UI（API 层已完备，前端待接）②观测期策展首批真实签名（生产遇软 404 抓形态入库）③GetIds ID 遍历模式（移植评估优先级②）待指令④push 仍需新 PAT（f05e4ae+R199 两提交积压本地）。

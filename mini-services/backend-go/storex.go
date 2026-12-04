@@ -146,12 +146,12 @@ func loadRule(ruleID *int) LoadedRule {
 	if ruleID == nil {
 		return empty
 	}
-	var name, charset, proxy, cookies, listRule, bookRule, chapterRule, mirrorHosts, siteURL sql.NullString
+	var name, charset, proxy, cookies, listRule, bookRule, chapterRule, mirrorHosts, siteURL, errPage sql.NullString
 	var insecure bool
 	var minTier int
 	err := queryOne(
-		"SELECT name, charset, proxy, insecureTLS, cookies, listRule, bookRule, chapterRule, IFNULL(mirrorHosts, ''), IFNULL(siteUrl, ''), IFNULL(minTier, 0) FROM ScrapeRule WHERE id = ?",
-		[]any{&name, &charset, &proxy, &insecure, &cookies, &listRule, &bookRule, &chapterRule, &mirrorHosts, &siteURL, &minTier}, *ruleID)
+		"SELECT name, charset, proxy, insecureTLS, cookies, listRule, bookRule, chapterRule, IFNULL(mirrorHosts, ''), IFNULL(siteUrl, ''), IFNULL(minTier, 0), IFNULL(errPage, '') FROM ScrapeRule WHERE id = ?",
+		[]any{&name, &charset, &proxy, &insecure, &cookies, &listRule, &bookRule, &chapterRule, &mirrorHosts, &siteURL, &minTier, &errPage}, *ruleID)
 	if err != nil {
 		return empty
 	}
@@ -171,7 +171,49 @@ func loadRule(ruleID *int) LoadedRule {
 		ListRule:    safeParseRule(listRule.String),
 		BookRule:    safeParseRule(bookRule.String),
 		ChapterRule: safeParseRule(chapterRule.String),
+		// R199: 规则级错误页特征（空列/坏 JSON → 零值无检测，采集行为不变）
+		ErrPage: safeParseErrPage(errPage.String),
 	}
+}
+
+// safeParseErrPage R199: ScrapeRule.errPage 列（JSON {"list"/"info"/"chapter":[正则...]}）
+// 安全解析——非法 JSON/类型错静默降级零值，条目超限截断/空白剔除/超长截断（与引擎
+// parseErrPageRules、保存端校验三处同口径）：规则层坏数据绝不拖垮采集主链。
+func safeParseErrPage(s string) ErrPageRules {
+	out := ErrPageRules{}
+	t := strings.TrimSpace(s)
+	if t == "" || t == "null" {
+		return out
+	}
+	var raw struct {
+		List    []string `json:"list"`
+		Info    []string `json:"info"`
+		Chapter []string `json:"chapter"`
+	}
+	if json.Unmarshal([]byte(t), &raw) != nil {
+		return out
+	}
+	clamp := func(arr []string) []string {
+		if len(arr) > errPageMaxPerStage {
+			arr = arr[:errPageMaxPerStage]
+		}
+		cl := make([]string, 0, len(arr))
+		for _, p := range arr {
+			p = strings.TrimSpace(p)
+			if p == "" {
+				continue
+			}
+			if r := []rune(p); len(r) > errPageMaxPatternRunes {
+				p = string(r[:errPageMaxPatternRunes])
+			}
+			cl = append(cl, p)
+		}
+		return cl
+	}
+	out.List = clamp(raw.List)
+	out.Info = clamp(raw.Info)
+	out.Chapter = clamp(raw.Chapter)
+	return out
 }
 
 // pickEgressProxy R97 出口选择：规则自有池非空 → 自有池；否则兜底全局代理池

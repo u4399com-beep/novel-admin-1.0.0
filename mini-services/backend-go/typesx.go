@@ -32,6 +32,40 @@ type LoadedRule struct {
 	ListRule    RuleMap
 	BookRule    RuleMap
 	ChapterRule RuleMap
+
+	// R199（关关 9.3.8B5 REA 移植）：规则级错误页特征——每规则显式声明「错误页长
+	// 什么样」的策展正则，三阶段各自独立（对齐关关 NovelErr/PubIndexErr/PubContentErr：
+	// info=书页不存在/list=目录错误/chapter=正文无效）。engineRuleBody 并入 rule 映射
+	// 透传引擎，引擎 fetch 后先验特征再抽取，命中即该阶段失败（200+ok:false，
+	// error=「规则错误页命中」——isErrPageErrText 分类契约词根）。空配置=无检测。
+	ErrPage ErrPageRules
+}
+
+// ErrPageRules R199: 规则级错误页特征契约（JSON 形态 {"list"/"info"/"chapter":[正则...]}）。
+type ErrPageRules struct {
+	List    []string `json:"list,omitempty"`    // 列表/目录页错误特征（PubIndexErr 同类）
+	Info    []string `json:"info,omitempty"`    // 书页不存在特征（NovelErr 同类）
+	Chapter []string `json:"chapter,omitempty"` // 正文页无效特征（PubContentErr 同类）
+}
+
+// Empty 空配置判定（engineRuleBody 快路径：空时不改写 rule 映射，行为与旧版逐字节一致）
+func (e ErrPageRules) Empty() bool {
+	return len(e.List) == 0 && len(e.Info) == 0 && len(e.Chapter) == 0
+}
+
+// toMap 装配端/API 出参形态（空阶段省略，空配置返回空对象）
+func (e ErrPageRules) toMap() map[string]any {
+	m := map[string]any{}
+	if len(e.List) > 0 {
+		m["list"] = e.List
+	}
+	if len(e.Info) > 0 {
+		m["info"] = e.Info
+	}
+	if len(e.Chapter) > 0 {
+		m["chapter"] = e.Chapter
+	}
+	return m
 }
 
 // ChapterRef 书页/目录页提取出的章节链接

@@ -10,8 +10,10 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -242,17 +244,50 @@ func handleTest(w http.ResponseWriter, body map[string]any) {
 	bookRule := sanitizeRule(bookKeys, rawRule["bookRule"])
 	chapterRule := sanitizeRule(chapterKeys, rawRule["chapterRule"])
 	hasRule := len(listRule)+len(bookRule)+len(chapterRule) > 0
+	// R199: 规则级错误页特征解析（errPage 键位于 rule 包装层，sanitizeRule 不感知须在
+	// 原始 map 读；坏特征警告透传 warnings，不拖垮请求）
+	errPage, errPageWarn := parseErrPageRules(rawRule)
 	htmlDebug := ""
 	if includeHtml {
 		htmlDebug = truncateStr(page.html, htmlDebugLimit)
 	}
 
 	warnings := append([]string{}, page.warnings...)
+	warnings = append(warnings, errPageWarn...)
 	doc, docErr := goquery.NewDocumentFromReader(strings.NewReader(page.html))
 	if docErr != nil {
 		failJSON(w, "服务器内部错误", "HTML 解析失败", 500)
 		return
 	}
+
+	// R199: 错误页特征先验（关关语义：先验错误页再抽取，命中即该阶段失败——错误页上
+	// 的垃圾链接/标题不容选择器误吸入库）。仅检查「该阶段规则在用」的特征，组合调用
+	// 互不误伤；HTTP 200+ok:false 契约（页面已取到、内容层拒收，与传输失败 502 区分），
+	// 错误文案词根「规则错误页命中」为 backend isErrPageErrText 分类契约（确定性失败，
+	// 不入瞬态词表/不缩车道/不触发自动恢复）。
+	for _, st := range []struct {
+		name string
+		on   bool
+		pats []*regexp.Regexp
+	}{
+		{"list", len(listRule) > 0, errPage.list},
+		{"info", len(bookRule) > 0, errPage.info},
+		{"chapter", len(chapterRule) > 0, errPage.chapter},
+	} {
+		if !st.on {
+			continue
+		}
+		if pat := matchErrPage(st.pats, page.html); pat != "" {
+			writeJSON(w, 200, map[string]any{
+				"ok": false, "url": baseURL, "error": "规则错误页命中",
+				"detail":         fmt.Sprintf("errPage.%s 特征「%s」命中（站点策展的确定性错误页：书不存在/内容无效/防采集提示；关关 NovelErr/PubIndexErr/PubContentErr 同类契约），该阶段按失败处理不产出数据", st.name, truncateStr(pat, 120)),
+				"errorPageStage": st.name, "strategy": page.strategy, "status": page.status,
+				"elapsedMs": nowMs() - t0, "warnings": warnings,
+			})
+			return
+		}
+	}
+
 	data := map[string]any{}
 
 	if len(listRule) > 0 {
@@ -310,6 +345,9 @@ func handleTest(w http.ResponseWriter, body map[string]any) {
 func handleChapter(w http.ResponseWriter, body map[string]any) {
 	t0 := nowMs()
 	rule := sanitizeRule(chapterKeys, body["rule"])
+	// R199: errPage 键位于扁平 chapterRule 层（sanitizeRule 只取已知键，须在原始 map 读）。
+	// 注：chapterContentApi 命中分支无 HTML 载体，错误页特征天然不适用（JSON 正文直取）。
+	errPage, errPageWarn := parseErrPageRules(body["rule"])
 
 	// R141：chapterContentApi 分支——正文由同源 JSON API 下发的站点（washai 实测），
 	// 章节页 URL 仅作 {bookId}/{chapterId} ID 载体，API 命中时直接返回（不再请求
@@ -350,6 +388,7 @@ func handleChapter(w http.ResponseWriter, body map[string]any) {
 	}
 
 	warnings := append([]string{}, page.warnings...)
+	warnings = append(warnings, errPageWarn...)
 	// R141：chapterContentApi 未命中时的失败原因透传（调用方可观测降级路径）
 	if apiW, ok := body["_contentApiWarnings"].([]string); ok {
 		warnings = append(warnings, apiW...)
@@ -357,6 +396,17 @@ func handleChapter(w http.ResponseWriter, body map[string]any) {
 	doc, docErr := goquery.NewDocumentFromReader(strings.NewReader(page.html))
 	if docErr != nil {
 		failJSON(w, "服务器内部错误", "HTML 解析失败", 500)
+		return
+	}
+	// R199: 正文页错误页特征先验（PubContentErr 同类；命中即失败不产出正文——200+ok:false
+	// 契约同 handleTest，错误文案词根供 backend isErrPageErrText 分类）
+	if pat := matchErrPage(errPage.chapter, page.html); pat != "" {
+		writeJSON(w, 200, map[string]any{
+			"ok": false, "url": baseURL, "error": "规则错误页命中",
+			"detail":         fmt.Sprintf("errPage.chapter 特征「%s」命中（站点策展的确定性错误页：正文无效/已删/防采集提示），该阶段按失败处理不产出数据", truncateStr(pat, 120)),
+			"errorPageStage": "chapter", "strategy": page.strategy, "status": page.status,
+			"elapsedMs": nowMs() - t0, "warnings": warnings,
+		})
 		return
 	}
 	data := extractChapter(doc, rule, baseURL, &warnings)

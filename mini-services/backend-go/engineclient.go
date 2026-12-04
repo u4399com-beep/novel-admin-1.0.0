@@ -246,6 +246,21 @@ func engineRuleBody(u string, ruleVal any, rule LoadedRule, referer string) map[
 	if c := strings.TrimSpace(rule.Cookies); c != "" {
 		body["cookies"] = c
 	}
+	// R199: 规则级错误页特征透传——errPage 并入 rule 映射（copy-on-write 不污染调用方
+	// map）：/api/test 调用挂包装层（{listRule/bookRule:…, errPage:…}）、/api/chapter 调用
+	// 挂扁平 chapterRule 层（引擎 parseErrPageRules 在 sanitize 前从原始 map 读）。引擎
+	// 命中即该阶段失败（200+ok:false，error=「规则错误页命中」，backend isErrPageErrText
+	// 按确定性失败分类：不缩车道/不入瞬态词表/不触发自动恢复）。空配置不改写（行为不变）。
+	if !rule.ErrPage.Empty() {
+		if m, ok := body["rule"].(map[string]any); ok {
+			m2 := make(map[string]any, len(m)+1)
+			for k, v := range m {
+				m2[k] = v
+			}
+			m2["errPage"] = rule.ErrPage
+			body["rule"] = m2
+		}
+	}
 	if referer != "" {
 		body["referer"] = referer
 	}

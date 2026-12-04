@@ -10,8 +10,12 @@
  * 路由（与 TS 版完全一致）:
  *   GET  /api/strategies  可用抓取策略及状态
  *   GET  /api/health      健康检查
- *   POST /api/test        { url, rule: { listRule?, bookRule?, chapterRule? }, strategy?, charset?, timeoutMs? }
- *   POST /api/chapter     { url, rule?: ChapterRule, charset?, strategy?, timeoutMs? }
+ *   POST /api/test        { url, rule: { listRule?, bookRule?, chapterRule?, errPage? }, strategy?, charset?, timeoutMs? }
+ *   POST /api/chapter     { url, rule?: ChapterRule(+errPage?), charset?, strategy?, timeoutMs? }
+ *
+ * R199: rule.errPage = {"list"/"info"/"chapter": [正则...]}——规则级错误页特征（关关
+ * NovelErr/PubIndexErr/PubContentErr 契约移植），fetch 后先验特征再抽取，命中即该阶段
+ * 失败（HTTP 200+ok:false，error=「规则错误页命中」）；空/缺省=无检测行为不变。
  *
  * 错误一律 JSON { error, detail }；策略全败返回结构化 502 而非 panic；
  * 成功与失败响应都携带 attempts 明细（每次网络尝试的状态/耗时/画像/挑战页标记）便于调试。
