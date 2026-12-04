@@ -6411,3 +6411,21 @@ Work Log:
 Stage Summary:
 - 1 域名迁移（选择器零改动）、1 死亡定性推翻复活（trxsw IP 级封锁）、2 定性维持+出口换血、3 验证码确认维持停用；7 规则 DB+seed 双落+4 任务复活入队。
 - 移交下一轮：①观测复活任务首轮抓取成功率（免费出口轮间抖动属常态，proxywatch 自愈）②jianpanxs 旧域 xinjianpan.com 若长期只作备用站可考虑 notes 去旧域引用③kelexs/cunshu/dwxwc 启用需人工过验 cookie（合规红线不自动破解）。
+
+---
+Task ID: R197-guanguan-rea
+Agent: Z.ai Code (main)
+Task: 用户上传关关小说采集器 9.3.8B5（RAR）→ REA 逆向分析，参考其逻辑改进采集系统。
+
+Work Log:
+- 【REA 静态分析】解包 58 文件：.NET WinForms 架构（NovelSpider.exe + Common/Config/Entity/Target/Local.Jieqi/Local.Qiwen DLL，Dotfuscator 混淆、字符串加密，类名保留）。规则契约 Rules/*.xml（RuleConfigInfo 87 字段）：每字段 FilterPattern（清洗正则）+Method+Options+Pattern 四元组；错误页特征显式声明（NovelErr/PubIndexErr/PubContentErr）；分卷（PubVolumeSplit/Name）；分页正文（PubContentText_PageGet）；POST 搜索定位单本（NovelSearchUrl/Data）；静态 cookie 底座（CooKies）；字符混淆对抗（en64hunxiaoclass Base64 变种）。核心管线 Target.Page：GetNovelList/GetNovelInfo/GetChapterList/GetChapterInfo_pages/GetIds（ID 遍历模式）/SearchNovel。
+- 【行为配置解读】BaseConfig：UA 伪装 Baiduspider、HttpTimeOut=20s、ClearSuffix 章题尾缀清洗正则、LagerSortCorresponding 分类同义词归一表、mingancheck 敏感词。TaskConfig：Interval=6s 采集间隔、EmptyChapter/MinChapterTextLength 空章阈值、EqualsChapter/CheckRepeat 重复检测、FindMaxChapterNum 上限、GetOrderMinId/MaxId/GetSinceId ID 遍历。zybooklistgjz.txt 章题 SEO 垃圾词表（最新章节TXT下载|全文阅读）。checktxt_log 实证逐章 TXT 完整性校验。
+- 【差距分析】我方已具备（不移植）：请求节流（ratelimit AIMD 1200ms-8s 优于关关固定 6s）、空壳检测（「正文提取为空」软拦截契约）、cookie 底座（R53）、分页正文（fetchChapterPaged）、繁简转换（t2s）、骨架续传（wordCount=0 判定）。我方缺失且关关实证有效的三件：①占位填充检测（源站返回上一章正文充数，HTTP 200 非空绕过空壳检测——关关迭代 CompareToChapter 1-4 四版）②章题清洗（ClearSuffix+垃圾词表）③短正文阈值留痕。
+- 【R197 三防护落地】persistChapterFill（Phase 2 主路径+重试队列唯一汇聚点）入口挂三防护：①isPlaceholderDupFill——正文>300 字且与同书前个已填章全同 → 判占位填充不落库，骨架走重试通道（短章不判规避真短章误伤；txt 模式分表无正文自然放行）；②sanitizeChapterTitle（cleanx.go）——剥「[图]/【图】/(图)/（图）」尾缀、汉字后错位 t/T（英文尾缀零误伤实证）、SEO 注入短语整词剥除，清洗后为空回退原标题；③正文<100 字记 [R197 短正文] 警留痕照常落库。阈值入 limits.go（minChapterTextWarn=100/dupFillMinRunes=300）。
+- 【验证】sanitize 11 用例功能验证全符合预期；backend 全量测试 67.7s 绿（audit103b persistChapterFill 契约不破）；实战观测 1727 章填充零 false positive（防护为被动触发型）；ruleHealth 16/19。
+- 【环境重建】沙箱重置吞 Go 工具链（与 R195 stealth venv 灭失同族）→ go1.22.12 重装至 /home/z/go-sdk/go + GOPROXY=goproxy.cn；本地孪生工作树再度回滚至 R150（远程 3eb9cc6 完好）→ R195 同款谱系对账（reset --hard origin/main + R197 补丁重放，三文件零漂移确认后重放）。
+- 【DB 存活】db/custom.db 在 git 外幸存：R196 规则迁移/任务复活态均在位，任务填充持续（41→1727 章）。
+
+Stage Summary:
+- 关关 REA 闭环：规则契约/行为配置/核心管线全解读；三防护（占位填充/章题清洗/短正文留痕）移植落库链唯一汇聚点，测试+实战双验证；Go 工具链与本地谱系双重建。
+- 移交下一轮：①观测 [R197 占位填充] 首次真实触发案例（源站防采集充数形态留证）②关关剩余可移植项评估：规则级错误页特征（NovelErr 契约，需 schema 扩展）、ID 遍历采集模式（GetIds，无列表页站点兜底）③/Go 工具链若再灭失按本条目路径 3 分钟重建。

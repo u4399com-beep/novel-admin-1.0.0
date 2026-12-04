@@ -1922,7 +1922,26 @@ func recalcWordCountsFor(novelIDs []int) {
 //
 // storageMode 语义：db=仅分表；txt=仅文件（分表不写，读路径靠 readChapterFromTxt 兜底）；
 // both=分表+文件双写。返回 true=已填充。
+//
+// R197（关关 9.3.8B5 REA 移植）入库前三防护，挂在本函数（Phase 2 主路径与重试队列
+// 两条调用路径的唯一汇聚点）：
+//  1. 占位填充检测（关关 CompareToChapter 1-4/EqualsChannel 迭代四版的同类防护）——
+//     源站防采集手段：被识别的请求返回上一章正文充数（HTTP 200 且非空，空壳检测全绕过）
+//  2. 章题清洗（关关 ClearSuffix + zybooklistgjz.txt 垃圾词表）——SEO 注入短语与
+//     「[图]」类尾缀噪声不落库
+//  3. 短正文留痕（关关 EmptyChapter/MinChapterTextLength）——疑似付费墙/防采集占位
+//     的极短正文照常落库但记警，供人工复核
 func persistChapterFill(run *Run, novelID, chRowID, chIdx int, title, content, storageMode string) bool {
+        if isPlaceholderDupFill(novelID, chIdx, content) {
+                run.Log(fmt.Sprintf("[R197 占位填充] novel=%d ch%d《%s》正文与同书前个已填章全同（源站防采集充数嫌疑），保留骨架待重试",
+                        novelID, chIdx, truncateRunes(title, 30)))
+                return false // 与空壳章同语义：不落库，骨架续传走重试通道
+        }
+        title = sanitizeChapterTitle(title)
+        if wc := countNonSpaceRunes(content); wc < minChapterTextWarn {
+                run.Log(fmt.Sprintf("[R197 短正文] novel=%d ch%d《%s》仅 %d 字（疑付费墙/防采集占位），照常落库留痕",
+                        novelID, chIdx, truncateRunes(title, 30), wc))
+        }
         storeContent := content
         if storageMode == "txt" {
                 storeContent = "" // txt 模式：正文只落文件；wordCount 照记（resume 判据 wordCount>0 不受影响）
@@ -1962,6 +1981,25 @@ func persistChapterFill(run *Run, novelID, chRowID, chIdx int, title, content, s
                 translateEnqueueChapter(int64(novelID), int64(chRowID))
         }
         return err == nil && affected > 0
+}
+
+// isPlaceholderDupFill R197（关关 REA 移植）：源站防采集「占位填充」检测——被识别的
+// 请求返回上一章正文充数（HTTP 200 且非空，普通空壳检测全绕过；关关为该形态迭代了
+// CompareToChapter 1-4 四版章节对比）。判定：正文与同书前一个已填充章（wordCount 达
+// dupFillMinRunes）全同。短于 dupFillMinRunes 的正文不参与判定（「（本章完）」类真短章
+// 与上一章尾段撞车误伤）；txt 存储模式分表无正文，prev 为空自然放行（防护不覆盖 txt 模式）。
+func isPlaceholderDupFill(novelID, chIdx int, content string) bool {
+        if countNonSpaceRunes(content) <= dupFillMinRunes {
+                return false
+        }
+        var prev string
+        if err := queryOne(`SELECT cc."content" FROM "Chapter" c
+                JOIN "ChapterContent" cc ON cc."chapterId" = c."id"
+                WHERE c."novelId" = ? AND c."idx" < ? AND c."wordCount" > ?
+                ORDER BY c."idx" DESC LIMIT 1`, []any{&prev}, novelID, chIdx, dupFillMinRunes); err != nil {
+                return false
+        }
+        return prev != "" && prev == content
 }
 
 // backfillDescriptions 简介缺失回填（Task 32-b，finalize 前批量执行，限 10 本/任务）：
