@@ -151,24 +151,54 @@ func init() {
 	registerURLStyleAliases()
 }
 
-// registerURLStyleAliases init 注册入站别名路由（R162 伪静态双轨的宽容面）：
-//   - {prefix}/{id}   → 书页（book 原生 + 10 别名）
-//   - {prefix}/{id}/{cid} → 嵌套式章节页（校验章节归属书后复用渲染）
-//   - /c/{cid}        → 独立式章节别名（方案 10）
-//   - /sort/{cat} /fenlei/{cat} → 分类别名（方案 7/8/9/10/13/14/16）
+// registerURLStyleAliases init 注册入站别名路由（R162 伪静态双轨的宽容面；R200b 全缺
+// 口补齐——出站 18 方案逐一生成的 URL 必须入站可路由，否则点击即 404）：
+//   - {prefix}/{id}           → 书页（book 原生 + 10 别名）
+//   - {prefix}/{id}/{cid}     → 嵌套式章节页（校验章节归属书后复用渲染）
+//   - {prefix}/{id}/toc       → 目录页（book 原生已在 web.go 注册；别名前缀补齐——
+//     缺失时 [p,id,toc] 落入 {cid} 参数路由 ParseInt 失败 404，
+//     方案 9/10 toc 形态首当其冲）
+//   - {prefix}/{id}/index     → 目录页（方案 4/11 toc「index 尾段」形态；方案 11 书页
+//     同形态也在此收敛——index.html 一般语义=索引/目录，比 404
+//     信息完整度高得多，含返回书页导航）
+//   - {prefix}/{id}/list      → 目录页（方案 17 toc「list 尾段」形态）
+//   - {prefix}/{id}/read/{cid} → 嵌套式章节四段形态（方案 17 /book/12/read/345.html——
+//     三段路由长度不符恒 404 的唯一救法；静态段 3>1 特异性天然
+//     优先于三段参数路由）
+//   - {prefix}/sort/{id} {prefix}/fenlei/{id} → 前缀下分类页（方案 7/8/13/14/16
+//     /{p}/sort/{cat}.html 三段形态——缺失时落入 {cid} 参数路由
+//     id="sort" ParseInt 失败 404）
+//   - /c/{cid}                → 独立式章节别名（方案 10）
+//   - /sort/{id} /fenlei/{id} → 顶级分类别名（方案 9/10；R162 原注册 {cat} 键名与
+//     handleWebCategory 读 ps["id"] 错位 → ParseInt("") 恒
+//     404「分类不存在」——R200b 键名对齐修复，方案 9/10 分类
+//     链接首次真正可用）
 //
-// 静态段优先语义（dispatch 既有）保证 /book/{id}/toc 静态尾段优先于嵌套 {cid} 参数段。
+// 静态段优先语义（dispatch R166 特异性决胜）保证：/[p]/{id}/toc|index|list、
+// /[p]/sort|fenlei/{id}、/[p]/{id}/read/{cid} 均以更高静态段特异性压过
+// /{prefix}/{id}/{cid} 参数路由；真数字 cid 仍落参数路由（字面不匹配）零互扰。
 func registerURLStyleAliases() {
-	// 书页 + 嵌套章节（book 原生书路由已在 web.go 注册，嵌套两段此处统一注册）
+	// 书页 + 嵌套章节 + 静态尾段 + 四段章节 + 前缀分类（book 原生书路由与
+	// /book/{id}/toc 已在 web.go 注册，此处 book 只补 index/list/read/sort/fenlei）
 	for _, p := range urlStyleBookPrefixes {
 		if p != "book" {
 			register("GET", "/"+p+"/{id}", handleWebBook)
+			register("GET", "/"+p+"/{id}/toc", handleWebToc)
 		}
 		register("GET", "/"+p+"/{id}/{cid}", handleWebChapterNested)
+		register("GET", "/"+p+"/{id}/index", handleWebToc)
+		register("GET", "/"+p+"/{id}/list", handleWebToc)
+		register("GET", "/"+p+"/{id}/read/{cid}", handleWebChapterNested)
+		for _, ca := range urlStyleCatAliases {
+			register("GET", "/"+p+"/"+ca+"/{id}", handleWebCategory)
+		}
 	}
-	register("GET", "/c/{cid}", handleWebChapter)
+	// R200b：键名 {cid}→{id} 对齐——handleWebChapter 读 ps["id"]（web_data.go），
+	// R162 原注册 {cid} 键名错位 → ParseInt("") 恒 404「章节不存在」，方案 10 独立
+	// 章节别名自上线以来从未工作；原生 /chapter/{id} 键名恰巧对齐故正常，得以掩盖。
+	register("GET", "/c/{id}", handleWebChapter)
 	for _, p := range urlStyleCatAliases {
-		register("GET", "/"+p+"/{cat}", handleWebCategory)
+		register("GET", "/"+p+"/{id}", handleWebCategory)
 	}
 }
 

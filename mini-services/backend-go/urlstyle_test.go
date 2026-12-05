@@ -11,6 +11,8 @@ package main
 
 import (
 	"bytes"
+	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"text/template"
@@ -227,26 +229,287 @@ func TestURLStyleFromBody(t *testing.T) {
 	}
 }
 
-// TestURLStyleAliasesRegistered 别名路由注册完整性（书前缀 ×[独立+嵌套] + 独立章节 + 分类）。
+// TestURLStyleAliasesRegistered 别名路由注册完整性（R200b 全缺口补齐后清单）：
+// 书前缀 ×[书页+嵌套章节+toc(非 book)+index/list 尾段+四段 read+前缀分类] + 独立章节
+// + 顶级分类；并锁死 {cat} 键名错位回归（R162 原注册 /sort/{cat} 与 handleWebCategory
+// 读 ps["id"] 错位 → 方案 9/10 分类恒 404，已修为 {id} 对齐）。
 func TestURLStyleAliasesRegistered(t *testing.T) {
 	want := map[string]bool{}
 	for _, p := range urlStyleBookPrefixes {
 		if p != "book" {
 			want["GET "+p+"/{id}"] = true
+			want["GET "+p+"/{id}/toc"] = true
 		}
 		want["GET "+p+"/{id}/{cid}"] = true
+		want["GET "+p+"/{id}/index"] = true
+		want["GET "+p+"/{id}/list"] = true
+		want["GET "+p+"/{id}/read/{cid}"] = true
+		for _, ca := range urlStyleCatAliases {
+			want["GET "+p+"/"+ca+"/{id}"] = true
+		}
 	}
-	want["GET c/{cid}"] = true
+	want["GET c/{id}"] = true
 	for _, p := range urlStyleCatAliases {
-		want["GET "+p+"/{cat}"] = true
+		want["GET "+p+"/{id}"] = true
 	}
 	got := map[string]bool{}
+	handlerOf := map[string]func(http.ResponseWriter, *http.Request, map[string]string){}
 	for _, r := range routes {
-		got[r.method+" "+strings.Join(r.segs, "/")] = true
+		k := r.method + " " + strings.Join(r.segs, "/")
+		got[k] = true
+		handlerOf[k] = r.handler
 	}
 	for k := range want {
 		if !got[k] {
 			t.Fatalf("别名路由缺失: %s", k)
 		}
+	}
+	// 键名错位回归锁：路由表中不得存在 {cat} 段名（必须 {id} 与 handler 读取对齐）
+	for k := range got {
+		if strings.Contains(k, "{cat}") {
+			t.Fatalf("路由 %s 仍用 {cat} 键名（handleWebCategory 读 ps[\"id\"]，错位即 404）", k)
+		}
+	}
+	// 关键路由 handler 对齐抽查：静态尾段→目录页 / 前缀分类与顶部分类→分类页
+	checks := map[string]func(http.ResponseWriter, *http.Request, map[string]string){
+		"GET book/{id}/toc":        handleWebToc,
+		"GET read/{id}/toc":        handleWebToc,
+		"GET b/{id}/toc":           handleWebToc,
+		"GET book/{id}/index":      handleWebToc,
+		"GET book/{id}/list":       handleWebToc,
+		"GET book/{id}/read/{cid}": handleWebChapterNested,
+		"GET shuku/sort/{id}":      handleWebCategory,
+		"GET novel/sort/{id}":      handleWebCategory,
+		"GET sort/{id}":            handleWebCategory,
+		"GET fenlei/{id}":          handleWebCategory,
+		"GET c/{id}":               handleWebChapter,
+		"GET shuku/{id}/{cid}":     handleWebChapterNested,
+	}
+	for k, wantH := range checks {
+		if gotH, ok := handlerOf[k]; !ok || gotH == nil || !sameHandler(gotH, wantH) {
+			t.Fatalf("路由 %s handler 不符（缺失或语义错位）", k)
+		}
+	}
+}
+
+// handlerPtr handler 函数 → 代码指针（Go 语法：函数值仅可与 nil 比较/不可作 map 键，
+// 等值判定走 reflect Pointer——顶层普通函数每函数指针唯一，判定可靠）。
+func handlerPtr(h func(http.ResponseWriter, *http.Request, map[string]string)) uintptr {
+	if h == nil {
+		return 0
+	}
+	return reflect.ValueOf(h).Pointer()
+}
+
+// sameHandler handler 等值判定（指针口径）。
+func sameHandler(a, b func(http.ResponseWriter, *http.Request, map[string]string)) bool {
+	return a != nil && b != nil && handlerPtr(a) == handlerPtr(b)
+}
+
+// webHandlerName handler → 语义名（往返审计断言用；键=代码指针）。
+var webHandlerName = map[uintptr]string{
+	handlerPtr(handleWebBook):          "book",
+	handlerPtr(handleWebChapter):       "chapter",
+	handlerPtr(handleWebChapterNested): "nested",
+	handlerPtr(handleWebToc):           "toc",
+	handlerPtr(handleWebCategory):      "category",
+}
+
+// urlStyleRouteHit 复刻 dispatch 入站骨架（TrimRight 尾斜杠 → 每段剥 .html/.htm 尾 →
+// 静态路由直中 + 参数路由静态段特异性决胜，R166 同款比较器）→ 返回命中 handler 语义名。
+// 与 dispatch 的差异仅省略前缀路由/admin 写保护/OPTIONS 分支——页面 URL 均不涉足。
+func urlStyleRouteHit(path string) (string, bool) {
+	segs := splitPath(strings.TrimRight(path, "/"))
+	for i := range segs {
+		segs[i] = stripStaticExt(segs[i])
+	}
+	var paramHit *routeEntry
+	for i := range routes {
+		rt := &routes[i]
+		ps, ok := matchRoute(segs, rt.segs)
+		if !ok {
+			continue
+		}
+		if !routeHasParam(rt.segs) {
+			if rt.method == "GET" {
+				return webHandlerName[handlerPtr(rt.handler)], true
+			}
+			continue
+		}
+		if rt.method == "GET" {
+			if paramHit == nil || routeStaticCount(rt.segs) > routeStaticCount(paramHit.segs) {
+				paramHit = rt
+				_ = ps
+			}
+		}
+	}
+	if paramHit != nil {
+		return webHandlerName[handlerPtr(paramHit.handler)], true
+	}
+	return "", false
+}
+
+// urlStyleRouteHitEx 复刻 dispatch 入站骨架并带回命中参数表（键名错位断言用）。
+func urlStyleRouteHitEx(path string) (uintptr, map[string]string, bool) {
+	segs := splitPath(strings.TrimRight(path, "/"))
+	for i := range segs {
+		segs[i] = stripStaticExt(segs[i])
+	}
+	var paramHit *routeEntry
+	var paramPS map[string]string
+	for i := range routes {
+		rt := &routes[i]
+		ps, ok := matchRoute(segs, rt.segs)
+		if !ok {
+			continue
+		}
+		if !routeHasParam(rt.segs) {
+			if rt.method == "GET" {
+				return handlerPtr(rt.handler), ps, true
+			}
+			continue
+		}
+		if rt.method == "GET" {
+			if paramHit == nil || routeStaticCount(rt.segs) > routeStaticCount(paramHit.segs) {
+				paramHit = rt
+				paramPS = ps
+			}
+		}
+	}
+	if paramHit != nil {
+		return handlerPtr(paramHit.handler), paramPS, true
+	}
+	return 0, nil, false
+}
+
+// TestURLStyleAliasParamKeys R162 键名错位专项锁：分类别名（顶级/前缀下）必须把
+// 分类 id 装进 ps["id"]（handleWebCategory 读 ps["id"]；R162 原注册 {cat} 键名
+// 错位 → ParseInt("") 恒 404「分类不存在」，方案 9/10 分类链接首次真正可用）。
+// 路由匹配层无法感知 handler 内部读键，须显式断言参数表。
+func TestURLStyleAliasParamKeys(t *testing.T) {
+	catPtr := handlerPtr(handleWebCategory)
+	for _, p := range []string{"/sort/7", "/fenlei/7", "/shuku/sort/7.html", "/novel/sort/7.html",
+		"/geguan/sort/7.html", "/jingpin/sort/7.html", "/wenxue/sort/7.html", "/book/sort/7.html"} {
+		h, ps, ok := urlStyleRouteHitEx(p)
+		if !ok || h != catPtr {
+			t.Fatalf("%s 应命中分类页 handler，实际 ok=%v", p, ok)
+		}
+		if ps["id"] != "7" {
+			t.Fatalf("%s 参数键错位：ps=%v（期望 ps[\"id\"]=7）", p, ps)
+		}
+	}
+	// 静态尾段目录路由：值必须装进 ps["id"]（handleWebToc 读 ps["id"]）
+	tocPtr := handlerPtr(handleWebToc)
+	for _, p := range []string{"/read/12/toc", "/b/12/toc.html", "/book/12/index.html",
+		"/book/12/list.html", "/xiaoshuo/12/toc.htm", "/m/12/index.htm"} {
+		h, ps, ok := urlStyleRouteHitEx(p)
+		if !ok || h != tocPtr {
+			t.Fatalf("%s 应命中目录页 handler，实际 ok=%v", p, ok)
+		}
+		if ps["id"] != "12" {
+			t.Fatalf("%s 参数键错位：ps=%v（期望 ps[\"id\"]=12）", p, ps)
+		}
+	}
+	// 独立章节别名：值必须装进 ps["id"]（handleWebChapter 读 ps["id"]；R162 原注册
+	// {cid} 键名错位 → 方案 10 独立章节别名恒 404，R200b 键名对齐修复）
+	chapPtr := handlerPtr(handleWebChapter)
+	for _, p := range []string{"/c/5101", "/c/5101.html"} {
+		h, ps, ok := urlStyleRouteHitEx(p)
+		if !ok || h != chapPtr {
+			t.Fatalf("%s 应命中独立章节 handler，实际 ok=%v", p, ok)
+		}
+		if ps["id"] != "5101" {
+			t.Fatalf("%s 参数键错位：ps=%v（期望 ps[\"id\"]=5101）", p, ps)
+		}
+	}
+	// 四段嵌套章节：ps["id"]=书 / ps["cid"]=章 双键对齐（handleWebChapterNested 双读）
+	nstPtr := handlerPtr(handleWebChapterNested)
+	for _, p := range []string{"/book/42/read/345.html", "/read/42/read/345"} {
+		h, ps, ok := urlStyleRouteHitEx(p)
+		if !ok || h != nstPtr {
+			t.Fatalf("%s 应命中嵌套章节 handler，实际 ok=%v", p, ok)
+		}
+		if ps["id"] != "42" || ps["cid"] != "345" {
+			t.Fatalf("%s 嵌套双键错位：ps=%v（期望 id=42 cid=345）", p, ps)
+		}
+	}
+	// 数字 cid 不被静态尾段劫持：/book/12/345 仍落嵌套章节参数路由（字面不匹配）
+	h, ps, _ := urlStyleRouteHitEx("/book/12/345")
+	if h != nstPtr || ps["cid"] != "345" || ps["id"] != "12" {
+		t.Fatalf("真数字 cid 应落嵌套章节路由：ps=%v", ps)
+	}
+}
+
+// TestURLStyleOutboundInboundRoundTrip R200b 全量往返审计：18 方案 × 5 族出站 URL
+// （bookURL / chapterURL 无书上下文 / chapterURL 嵌套 curBook=42 / tocURL / catURL）
+// 逐一生成 → 入站骨架匹配 → 断言命中期望 handler。锁死本轮修复面（方案 4/9/10/11/17
+// toc、方案 9/10 分类键名、方案 7/8/13/14/16 前缀分类、方案 17 四段章节）并防未来
+// 方案/路由改动引入新的出站→入站断链。
+func TestURLStyleOutboundInboundRoundTrip(t *testing.T) {
+	// 期望语义名：book=书页 chapter=独立章节页 nested=嵌套章节页(归属校验)
+	// toc=目录页 category=分类页；toc=book 表示该方案目录与书页同形态（设计取舍，
+	// 入站落书页非 404）；book=toc 表示书页 index 尾段收敛到目录页（方案 11，
+	// index.html 索引语义 + 含返回书页导航，优于 404）。
+	cases := []struct {
+		style                         int
+		book, chSolo, chNst, toc, cat string
+	}{
+		{1, "book", "chapter", "chapter", "toc", "category"},
+		{2, "book", "chapter", "chapter", "toc", "category"},
+		{3, "book", "chapter", "chapter", "toc", "category"},
+		{4, "book", "chapter", "nested", "toc", "category"},
+		{5, "book", "chapter", "nested", "book", "category"},
+		{6, "book", "chapter", "nested", "book", "category"},
+		{7, "book", "chapter", "nested", "book", "category"},
+		{8, "book", "chapter", "nested", "book", "category"},
+		{9, "book", "chapter", "chapter", "toc", "category"},
+		{10, "book", "chapter", "chapter", "toc", "category"},
+		{11, "toc", "chapter", "chapter", "book", "category"},
+		{12, "book", "chapter", "nested", "book", "category"},
+		{13, "book", "chapter", "nested", "book", "category"},
+		{14, "book", "chapter", "nested", "book", "category"},
+		{15, "book", "chapter", "chapter", "toc", "category"},
+		{16, "book", "chapter", "nested", "book", "category"},
+		{17, "book", "chapter", "nested", "toc", "category"},
+		{18, "book", "chapter", "nested", "book", "category"},
+	}
+	for _, c := range cases {
+		solo := urlStyleFuncs(int64(c.style), 0)
+		nst := urlStyleFuncs(int64(c.style), 42) // 嵌套章节书上下文：书 id=42
+		fBook := solo["bookURL"].(func(any) string)
+		fCh := solo["chapterURL"].(func(any) string)
+		fChN := nst["chapterURL"].(func(any) string)
+		fToc := solo["tocURL"].(func(any) string)
+		fCat := solo["catURL"].(func(any) string)
+		type fam struct {
+			name, url string
+			want      string
+		}
+		fams := []fam{
+			{"book", fBook(int64(12)), c.book},
+			{"chapter 无书上下文", fCh(int64(345)), c.chSolo},
+			{"chapter 嵌套(书42)", fChN(int64(345)), c.chNst},
+			{"toc", fToc(int64(12)), c.toc},
+			{"cat", fCat(int64(7)), c.cat},
+		}
+		for _, f := range fams {
+			if f.url == "" {
+				t.Fatalf("方案 %d %s 出站 URL 为空", c.style, f.name)
+			}
+			got, ok := urlStyleRouteHit(f.url)
+			if !ok {
+				t.Fatalf("方案 %d %s 出站 URL 入站 404: %s", c.style, f.name, f.url)
+			}
+			if got != f.want {
+				t.Fatalf("方案 %d %s 往返语义不符: %s → %s（期望 %s）",
+					c.style, f.name, f.url, got, f.want)
+			}
+		}
+	}
+	// 越界方案回落方案 1 形态：生成与入站亦须往返成立（零回归兜底语义）
+	fb := urlStyleFuncs(999, 0)
+	u := fb["bookURL"].(func(any) string)(int64(12))
+	if got, _ := urlStyleRouteHit(u); got != "book" {
+		t.Fatalf("越界方案 999 bookURL 往返不符: %s → %s", u, got)
 	}
 }

@@ -6481,3 +6481,21 @@ Work Log:
 Stage Summary:
 - 关关 GetIds ID 遍历任务形态全链落地：schema 两列→{id} 占位符双形态→管线抽取共用→探活三桶（dead/suspect/既有失败）→API 三重护栏→admin UI 全语义，live 双验闭环。至此四同心圆「真实缺口」两件全部闭合（错误页特征 R199+ID 遍历 R200），关关内容防护层移植面达 100%（剩余均为「更强等价不移植」与「两侧同界不可自动化」）。
 - 移交下一轮：①观测 idrange 首次真实命中案例（选一个杰奇系在线站点建小区间任务实证建库）②GetIds 遍历的「区间续扫」若生产需要可评估 lastId 游标列（当前重扫+快进等价零漏采）③push 待新 PAT（R200 一提交积压）。
+
+---
+Task ID: R200b-urlstyle-audit
+Agent: Z.ai Code (main)
+Task: 用户令「检查所有 伪静态方案 的执行情况修复完善优化」——R162 伪静态 18 方案全量出站→入站往返审计，五处缺陷修复+测试锁死。
+
+Work Log:
+- 【谱系对账】第 6 次孪生回卷处置：.git 回卷至 R150（4260b32）而工作树代码与 origin/main（fd3511a=R200 GetIds ID 遍历，上会话已完成推送，摘要滞后）逐字节一致（diff 0 文件）→ 纯哈希收敛 reset --hard origin/main 无损闭环（1541 差异全为 venv/site-packages 类文件，reset 恢复）。
+- 【审计方法】静态面：18 方案模板 × 路由表 × dispatch 剥尾/尾斜杠/R166 特异性语义逐对推演；出站面：主题模板 grep 证实全部走 bookURL/chapterURL/tocURL/catURL 函数族（唯一硬编码 /book/{{.id}} 在 admin 后台属设计豁免）；UI 面：默认站 adm-set-urlstyle + 站群站点档案双下拉+JS 回显/保存在位；DB 面：SiteSetting.urlStyle=1 + SiteSite 空（站群未建站）。
+- 【五处缺陷（入站 404 面，覆盖 10 方案）】①键名错位 A：/sort/{cat}、/fenlei/{cat} 注册 {cat} 而 handleWebCategory 读 ps["id"] → ParseInt("") 恒 404「分类不存在」——方案 9/10 分类链接自 R162 上线从未工作；②键名错位 B：/c/{cid} 注册 {cid} 而 handleWebChapter 读 ps["id"] → 方案 10 独立章节别名恒 404（原生 /chapter/{id} 键名恰巧对齐故掩盖）；③前缀下静态尾段缺失：/{p}/{id}/toc 未注册（book 前缀除外）→ [p,id,toc] 落 {cid} 参数路由 cid="toc" 404——方案 9/10 toc；④book 前缀 index/list 尾段缺失：方案 4/11 toc=/book/{id}/index.html、方案 11 book 同形态、方案 17 toc=/book/{id}/list.html 全部落 {cid} 参数路由 404；⑤方案 17 四段章节 /book/{book}/read/{cid}.html 无路由（三段路由长度不符恒 404）；附带⑥：方案 7/8/13/14/16 /{p}/sort/{cat}.html 三段被 /{p}/{id}/{cid} 吞 → id="sort" 404。
+- 【修复（urlstyle.go registerURLStyleAliases 扩容，出站模板零改动=SEO 形态保持设计原貌）】顶部分类别名 {cat}→{id} 键名对齐（①）+/c/{id}（②）；全前缀循环补注册：/{p}/{id}/toc（非 book，web.go 已有）（③）+/{p}/{id}/index、/{p}/{id}/list → handleWebToc（④，index.html 一般语义=索引/目录，含返回书页导航优于 404；方案 11 书页形态收敛至此）+/{p}/{id}/read/{cid} 四段 → handleWebChapterNested（⑤，静态段 3>1 特异性天然优先）+/{p}/sort|fenlei/{id} → handleWebCategory（⑥，静态段 2>1）。R166 特异性决胜机制保证数字 cid 零互扰（字面不匹配）。
+- 【测试锁死（urlstyle_test.go 三件）】①TestURLStyleAliasesRegistered 重写：新路由清单全量断言+{cat} 段名禁令回归锁+12 条关键路由 handler 指针对齐抽查（Go 语法函数不可比较/不可作 map 键 → reflect Pointer 口径 handlerPtr）；②TestURLStyleOutboundInboundRoundTrip：18 方案 × 5 族出站 URL（bookURL/chapterURL 无书上下文/chapterURL 嵌套 curBook=42/tocURL/catURL）→ 复刻 dispatch 入站骨架（TrimRight+剥尾+静态特异性）→ handler 语义名断言（90 case 表驱动，toc=book 同形态方案与方案 11 book=index 收敛语义入表）；③TestURLStyleAliasParamKeys：参数键级专项（路由匹配层无法感知 handler 内部读键——/sort/7、/shuku/sort/7.html、/read/12/toc、/c/5101、/book/42/read/345.html 等逐形态断言 ps["id"]/ps["cid"] 装载正确+数字 cid 不被静态尾段劫持）。
+- 【验证】urlstyle 9/9 绿+全量 59s 绿+vet 零输出+gofmt 归一；热替换（PID 7147）；E2E curl 矩阵 33 路径：修复面全 200（/sort/1、/fenlei/1、/shuku/sort/1.html 等 5 前缀分类、/read/19/toc、/b/19/toc、/book/19/index.html|htm、/book/19/list.html、/book/19/read/5101.html、/c/5101+剥尾形）+基线回归全 200（/book/19、/book/19/toc、/chapter/5101、嵌套、/category/1、/b/19、/m/、/xiaoshuo/、/shuku/、尾斜杠三形）+反例正确 404（/sort/999、/book/12/read/99999.html）；方案切换闭环五方案（17/9/10/4/11 PATCH→页面出站链接形态 rg 断言→出站 URL 点击 200）；浏览器实测：方案 17 书页渲染→点击第1章→URL /book/19/read/5101.html 四段章节页正文 true+console/errors 零错误→恢复方案 1 基线回验。Go 工具链第 4 度重建（aliyun 镜像 69MB）。
+- 【DB 恢复态】urlStyle 已恢复 1（默认动态），SiteSite 空置不动。
+
+Stage Summary:
+- 伪静态 18 方案执行情况全面体检：出站面全链健康（模板函数族/sitemap/轮链跟随），入站面五处缺陷横跨 10 方案（含两处键名错位自 R162 上线即坏的「隐藏在原生路由对齐下的恒 404」）全部修复；测试三件套（注册清单+90 case 往返+参数键级）把「出站可生成 ⇔ 入站可路由 ⇔ handler 键对齐」三层锁死，未来方案/路由改动断链即测试红。
+- 移交下一轮：①站群站点档案（SiteSite）建站后逐站 urlStyle 实测（当前空表，机制同默认站零差异）②方案 5/6/7/8/12/13/14/16/18 的 toc 与书页同形态（出站 /{p}/{id}/）为设计取舍——点击目录落书页非 404，若需要真目录页可评估模板 tocURL 分离③LLM 429 外部限流（translate-warm 退避冷却）既有现象非本轮缺陷。
