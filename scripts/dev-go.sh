@@ -1,18 +1,18 @@
 #!/bin/bash
-# dev-go.sh —— 项目 dev 入口（Task 27 起：完全摆脱 Next.js，Go 单进程承载 3000）。
+# dev-go.sh —— backend-go 自愈守护循环（R201 前后端分离拓扑）。
 #
-# 沙箱 dev.sh 链路执行 `bun run dev`（原为 next dev -p 3000），现改为后台自愈循环
-# 启动 backend-go（页面 SSR + 业务 API + 采集 runner 三合一，BACKEND_MODE=all）。
-# 端口 3000 与沙箱预览面板契约不变；采集引擎 scraper-go 由 mini-services-start
-# 或 ensure-services.sh 兜底拉起（3030），backend-go 内置互监护也会自愈拉起引擎。
+# R201 前后端分离：Next.js（:3000，管理系统 SPA + rewrites 代理 /api/*）成为
+# 对外前端层；backend-go 迁至 :3100（BACKEND_PORT 原生支持，main.go 迁移期兼容
+# 语义），职责不变（业务 API + 访客站 SSR 兜底 + 采集 runner，BACKEND_MODE=all）。
+# 采集引擎 scraper-go（:3030）由 ensure-services.sh 兜底 + backend-go 内置互监护。
 #
-# 自愈循环：进程崩溃 2s 后自动拉起（对齐原 dev-supervisor.sh 语义）；由沙箱 dev
-# 链路（基础设施进程）孵化 → 长寿稳定（交互会话直接派生的进程会被沙箱收割器
-# 清理，见 devwatch 时代实证，故本脚本必须经 `bun run dev` 链路进入）。
+# 本脚本仅守护 backend-go；Next dev 由 dev-fe.sh 主循环守护。经 `bun run dev`
+# 链路（dev-fe.sh 后台子进程）进入 → 长寿稳定（交互会话直派生进程会被沙箱
+# 收割器清理，见 devwatch 时代实证）。
 set -u
 cd "$(dirname "$0")/../mini-services/backend-go"
 
-export BACKEND_PORT="${BACKEND_PORT:-3000}"
+export BACKEND_PORT="${BACKEND_PORT:-3100}"
 export BACKEND_MODE="${BACKEND_MODE:-all}"
 
 # 已有健康实例则退出（防双实例双 runner：mini-services-start 与本脚本只能活一个）

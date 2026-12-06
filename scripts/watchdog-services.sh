@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 沙箱看门狗（R102）：守护 backend-go(:3000) + scraper-go(:3030) + stealth-service(:3031)
+# 沙箱看门狗（R102）：守护 backend-go(:3100，R201 前后端分离；3000=Next.js 前端) + scraper-go(:3030) + stealth-service(:3031)
 # flock 独占：多实例并发启动时只有持有锁的实例工作（防互拉重复）。
 # 用法：nohup bash scripts/watchdog-services.sh > /tmp/watchdog.log 2>&1 &
 #
@@ -129,7 +129,7 @@ restart() { # name probe_url probe_timeout
 
 echo "[$(date +%H:%M:%S)] watchdog started（R116 反脆弱版：连败闸=$FAIL_STRIKES 防抖=${RESTART_COOLDOWN_S}s stealth探活=${PROBE_TIMEOUT_STEALTH}s）"
 while true; do
-  restart backend  http://127.0.0.1:3000/api/health "$PROBE_TIMEOUT_BACKEND"
+  restart backend  http://127.0.0.1:3100/api/health "$PROBE_TIMEOUT_BACKEND"
   restart scraper  http://127.0.0.1:3030/api/health "$PROBE_TIMEOUT_SCRAPER"
   restart stealth  http://127.0.0.1:3031/health     "$PROBE_TIMEOUT_STEALTH"
   restart libretranslate http://127.0.0.1:5000/languages "$PROBE_TIMEOUT_STEALTH" # R168：模型冷启动 15s，连败闸+冷却防误重启

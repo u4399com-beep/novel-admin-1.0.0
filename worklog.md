@@ -6499,3 +6499,22 @@ Work Log:
 Stage Summary:
 - 伪静态 18 方案执行情况全面体检：出站面全链健康（模板函数族/sitemap/轮链跟随），入站面五处缺陷横跨 10 方案（含两处键名错位自 R162 上线即坏的「隐藏在原生路由对齐下的恒 404」）全部修复；测试三件套（注册清单+90 case 往返+参数键级）把「出站可生成 ⇔ 入站可路由 ⇔ handler 键对齐」三层锁死，未来方案/路由改动断链即测试红。
 - 移交下一轮：①站群站点档案（SiteSite）建站后逐站 urlStyle 实测（当前空表，机制同默认站零差异）②方案 5/6/7/8/12/13/14/16/18 的 toc 与书页同形态（出站 /{p}/{id}/）为设计取舍——点击目录落书页非 404，若需要真目录页可评估模板 tocURL 分离③LLM 429 外部限流（translate-warm 退避冷却）既有现象非本轮缺陷。
+
+---
+Task ID: R201-fe-be-split
+Agent: Z.ai Code (main)
+Task: 用户令「把这个小说管理系统进行前后端分离」——四连对比分析（全维度→采集逻辑/并行→效率→前后端分离架构）后转入动工：Next.js 前端层重建 + backend-go API 层端口迁移。
+
+Work Log:
+- 【谱系与决策】Task 27/38/58 曾拆除 Next.js/TS/构建期（纯 Go 全栈）；本轮恢复前端层但 Go 后端全保留。拓扑定案：Next.js dev :3000（沙箱预览契约端口，管理系统 SPA + rewrites 反代）← Caddy 默认转发；backend-go :3000→:3100（BACKEND_PORT 环境变量原生支持，main.go 迁移期兼容语义）承载业务 API+访客站 SSR 兜底+采集 runner（BACKEND_MODE=all 不变）；scraper-go :3030 零改动。访客站保留 SSR（SEO 取舍，前轮对比已论证为内容站正确形态）——分离的是管理系统与 API 面，非把渲染整体推给浏览器。
+- 【端口迁移】四脚本同步 3100：scripts/dev-go.sh（BACKEND_PORT 缺省）+ mini-services/backend-go/run-guarded.sh（守卫探测+缺省）+ scripts/ensure-services.sh（三处健康检查）+ scripts/watchdog-services.sh（看门狗探测）。旧链残留教训：pkill -f 'scripts/dev-go.sh' 不匹配子进程 'bash run.sh'（cmdline 无路径）→ 旧环境 3000 实例借 flock 互斥与守护循环重生竞争 3100 新链——按 PID 树全杀后干净收敛（flock 单实例闸防双 runner 语义保持）。
+- 【Next.js 层】bun add next@16.5.0 react@19.3.1 tailwindcss@4.3.5 @tailwindcss/postcss + typescript@5（bun add 装到 TS7 beta 致 typescript-eslint 崩，钉回 5）+ eslint@9（eslint-config-next@16.5 原生 flat config，FlatCompat 层在 eslint10/9 均炸循环引用，弃用直导）。next.config.ts rewrites：/api/*→127.0.0.1:3100（浏览器同源零感知，生产同构）+/admin→:3100/admin（旧面板过渡期全能力直达；XTransformPort 是 Caddy 机制 Next 不识别，一版踩坑 404 后改 rewrites）。globals.css：Tailwind4 @theme inline token 化，emerald 主色（青阅语义，全程避蓝靛）。
+- 【SPA 功能（零后端 API 改动，payload 契约逐项对齐旧 admin.js）】四 tab：①总览=health 四卡（服务/引擎累计+成功率/RuleHealth/代理池 R103）+快口 top+最近任务 10 条，10s 可见轮询；②规则=CRUD（POST/PUT 完整对象含 id）+启停+删除（DELETE ?id=）+errPage 三域文本域（R199 契约：16 条×256 字符确定性校验，RE2 语法后端把关，空对象=清空所见即所得）+mirror-check（POST {id} 10-60s 引擎参战，ok/diff/dead 三态表）+health-check 巡检；③任务=三态创建（list 页数 1-999+R104 起止页可选不传不清零 / single / idrange {id} 占位符+区间 ≤20000 R200 护栏）+分页 20/页+状态机操作（EDITABLE/CANCELABLE/RESTARTABLE 常量对齐：暂停/恢复/停止/重启/删除）+日志 Dialog（执行中 5s 跟随）+终态编辑 PUT（null ruleId=清空语义）+resume-paused 批量恢复；④工具=体检修复组（smart-fill GET 预检→POST 执行/resort-chapters/orphan-skeletons 确认清理）+代理连通测试+旧版面板入口卡（书籍/章节/分类/PSEO/设置编辑器留旧面板，数据同源零割裂）。R135 token 机制保留（?token= 写 localStorage→X-Admin-Token 头，URL 去痕）。
+- 【组件与布局】零 radix 手写 shadcn 风格组件集 7 件（button/card/input+textarea+select+label+switch/badge/dialog/tabs+skeleton/toast context）——包体积与网络间歇双保险；页面骨架 min-h-screen flex flex-col+footer mt-auto（短页贴底长页自然推下）；长列表 max-h+overflow-y-auto+thin-scroll 细滚动条。
+- 【启动链】package.json scripts 恢复 Next 契约：dev→scripts/dev-fe.sh（主循环 bunx next dev -p 3000 崩溃 2s 重启 + setsid 后台挂 scripts/dev-go.sh backend 守护——长寿靠 bun run dev 进程树挂靠 R169 教训）；build→next build（沙箱不执行）；lint→eslint src。
+- 【验证】lint 绿（4 处：TS7 降级/flat config 重写/react-hooks v6 set-state-in-effect 实验规则对 fetch-on-mount 误报项目级关闭+两处代码修正）；三端口就位（3000=Next 首页 200 标题「青阅文学·管理系统」/3100=backend health ok/3030=engine ok）；API 代理链实证（3000/api/health 与 /api/scrape-rules 返回真数据 25 规则）；agent-browser E2E：总览四卡真数据（引擎 40,936 成功/成功率 98.3%/代理池 300 存活）→规则 tab（aijjxs 备注等 25 条）→任务 tab（#23 xinjianpan「服务重启自动恢复」message 真数据）→idrange 三态显隐（placeholder {id} 形+ID 框显+页数框隐+回切反向）→工具 tab+旧面板链接 /admin→全程 console/errors 零错误；footer 贴底验证；hydration 前点击落空教训（首验点击 Done 但未切换——dev 模式首次编译+hydration >3s，重验通过）。
+- 【运行态】采集不受影响实证：收口全程 engine totalOK 40,731→41,344 持续增长（fleet 多任务 running 未断），backend 重连引擎自愈（互监护语义）；运行中进程=Next dev（3000）+backend-go 3100（dev-go.sh 循环守护）+scraper-go 3030。
+
+Stage Summary:
+- 前后端分离落地：Next.js 16 前端层（管理系统 SPA，四 tab 全真数据零 console 错误）+ backend-go 纯 API 化（3100）+ scraper-go 引擎（3030）三层拓扑；API 契约零后端改动（rewrites 同源代理）；旧 admin.html 与访客站 SSR 全保留兜底——分离面与管理面解耦，能力零损失。对比分析四连问（机制对位→采集/并行→效率→架构）至此以架构改造收口。
+- 移交下一轮：①书籍/章节/分类/PSEO/设置编辑器逐域迁入 React 面板（当前旧面板 /admin 直达过渡）②生产部署形态更新（deploy-cn.sh 拓扑注释仍写 3000=backend，需补 Next 层说明）③Next dev 首编译期（~3s）hydration 完成前按钮点击落空——生产 build 形态不存在此窗口，沙箱 dev 形态已知现象④CSS tw.css vendored 管线（Task 58 csscheck）与新 Tailwind4 前端并存，csscheck 只查旧 static/ 不受影响。
