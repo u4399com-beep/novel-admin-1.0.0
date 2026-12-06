@@ -3,14 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "bash scripts/dev-fe.sh",
-    "build": "bunx --bun next build",
-    "start": "bash scripts/dev-fe.sh",
-    "lint": "bunx eslint src --max-warnings=0"
+    "dev": "bash scripts/dev-go.sh",
+    "build": "bash scripts/build-go.sh",
+    "start": "bash scripts/dev-go.sh"
   },
-  "description": "novel-admin 前后端分离形态（R201）：Next.js 16（:3000 管理系统 SPA + rewrites 代理 /api/*）为前端层；backend-go（:3100，BACKEND_PORT 原生支持）承载业务 API + 访客站 SSR 兜底 + 采集 runner；scraper-go（:3030）引擎不变。Task 27/38/58 的纯 Go 全栈保留为后端，本文件恢复沙箱 bun run dev 契约的 Next.js 前端入口。",
-  "devDependencies": {
-    "eslint": "9",
-    "typescript": "5"
-  }
+  "description": "novel-admin 纯 Go 全栈：Task 27 拆除 Next.js、Task 38 拆除 Prisma/TS 工具链、Task 58 拆除最后一环 bun/Tailwind 构建期管线（tw.css 已固化为仓库内 vendored 资产，漂移检测用 mini-services/backend-go/cmd/csscheck）。零 Node/TS/依赖项——本文件仅是沙箱启动契约（bun run dev/build）的命令 shim，scripts 的值全部是 Go/bash 脚本。"
 }
