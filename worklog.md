@@ -6553,3 +6553,23 @@ Stage Summary:
 - 语种匹配闭环：数据面（t2s 已净）+主题面（101kks 归一简体）+UI 载体（五语种切换器）三层齐备——选择 zh-CN 即全站简体（浏览器实测零英文零繁体）、zh-Hant 即 OpenCC 全繁转换、en 即字典 chrome；geo-auto 判定行为不变（用户可经切换器覆盖，cookie 180 天）。
 - 广告位运营态：9 槽位占位图填充完毕（SVG 自适应线框）+html/js 代码广告执行性实证（广告主可直接投放 script 类代码，obf/sweep 双保护不破坏）；广告控制系统自此可即时商用。
 - 移交下一轮：①en/ja/ko 数据内容 TranslationCache 未命中回退原文（chrome 已译/内容原文混排=R160 既定 fallback，量大预热有 translate-warm 管线）②其余主题 JS 字串的 zh-Hant 客户端字典（jiuxiaozw 先例模式）可逐主题补齐③trxsw 主题导航分类标签随 DB 分类名渲染（切换主题时中文化程度不一属主题 DNA 设计取舍）。
+
+---
+Task ID: R205-tts-ai-narration
+Agent: Z.ai Code (main)
+Task: 用户令「加入一个AI朗读功能，多做几个TTS音色」——章节页 AI 朗读全链交付：tts-service 侧车（7 音色合成+磁盘缓存+防滥用）+ app.js 朗读模块（全主题零模板改动）+ 五语言 UI 本地化。
+
+Work Log:
+- 【架构】mini-services/tts-service（bun :3033，translate-service R137/R169 完全同构：flock 单实例闸 + 2s 崩溃重启环 + bundle 优先免疫 node_modules 清杀，dist/tts-service.js 21KB 入库）；z-ai-web-dev-sdk TTS 非流式 mp3 24kHz；7 音色注册表 tongtong/xiaochen/chuichui/kazi/douji/luodo/jam；网关面 POST /tts?XTransformPort=3033 直连（backend-go 零代理零改动）。
+- 【合成契约】段落级：前端切段 ≤950 字/块（断句符优先、ES5 无 lookbehind），服务端 ≤1024 兜底校验（码点计数）；缓存 sha1(voice|speed|text)→cache/*.mp3（同段重播/重读零成本），400MB mtime 淘汰最旧 20% 异步触发；SDK 单例懒加载（失败置空重建）+429 专用 RateLimitedError 快速失败透传（配额风暴期服务端不死等，客户端按段退避）。
+- 【防滥用】合成并发闸 2（信号量队列，排队 30s 超时 429 明确报错）+ IP 滑窗 60 次/分 + body ≤2KB；获取超时与名额转交语义精确（waiter 转交 active 不漂移）。
+- 【前端零模板改动】app.js 追加朗读模块 IIFE（防重入 window.__fbTTS——101kks 双 html 分支与未来双加载免疫）：#fb-chapter-content 契约（14 主题统一）探测正文段落，排除 .ad-slot/.ad-item 广告子树与空段；引擎=段落队列+chunk 切分+预取流水线（当前段播放即预合成下一段，段间停顿最小化）+代际令牌 gen（停止/跳段/切换音色语速均自增，旧回调对不上号即作废防串音）+当前段高亮跟随（.fb-tts-on 琥珀底+scrollIntoView center）；失败按段退避重试 2s/6s 后跳段，连败 10 止损护栏（成功播放即清零）；successCount 追踪——零成功走到章尾时诚实报「本章暂无法朗读——语音服务暂不可用」而非误导性「朗读完毕」。
+- 【控制条】右下浮动深色面板全 inline 样式隔离（任意主题/夜间模式/移动端零适配成本），三行：状态+折叠 / 朗读·暂停·继续+停止+上下段 / 音色+语速；偏好 localStorage reader.tts 切换即时生效（当前段重播新音色）；「↑顶部」移左下避让；aria-label 全覆盖+触摸目标 38px+。
+- 【五语言本地化】R190 sweep 只译字典命中串、动态注入串不覆盖——控制条 20 串 JS 侧微词典（zh-CN/zh-Hant/en/ja/ko，LOCALE 读 html lang，zh-HK 归并）+ 音色描述五语言表 + 占位段五语言过滤（'本章内容为空'/'This chapter is empty'/'本章はまだ収集中'/'수집 중입니다' 等八标记——E2E 实测 5101 空骨架章曾误挂条并「读完」英文占位文案，即修：空章零挂条）；语速标签纯数字语言中立。
+- 【纳管与验证】ensure-services.sh 追加 tts-service 可选组件拉起块（bundle 在场才拉+探活 /health+pgrep 防 flock 竞争）+--restart 清杀列表；backend-go 两次重启刷 staticVer（app.js 两轮迭代），每次重启后 /proc/exe=磁盘 md5 校验（R202 旧 inode 竞态教训执行，pid 18962/20496 均一致）；路由矩阵 / /admin /book/19 /book/19/toc /chapter/5101 /category/1 /api/health 全 200。
+- 【E2E（agent-browser）】空章 5101 零挂条✓；实章 846053（novel 1278 4785 字）挂条 86 段英文本地化文案✓；播放错误回路全链（浏览器 POST→Caddy→tts-service→上游 429→fail-fast 映射→busyRetry 2s/6s 退避提示）✓；停止键回 idle+控制态显隐✓；音色切换 xiaochen 落盘 localStorage✓；语速 1.5x 播放中切换即时生效（gen 重启当前段）✓；折叠/展开✓；桌面 1280/移动 390 截图形态合格（362px 自适应右下角）✓；console 零错误零警告✓。
+- 【上游配额限制（诚实契约）】TTS 上游持续 429（CLI 交叉验证同 429，共享配额风暴非本服务触发）；真实音频播放段（高亮跟随推进/段间流水线衔接/Audio onended 链）代码路径就绪但未能浏览器实测——配额恢复后即生效，且缓存命中后重复朗读零配额消耗；服务端 fail-fast+客户端退避+连败止损三层设计保证配额风暴期用户体验为明确提示而非卡死。
+
+Stage Summary:
+- AI 朗读全链闭环：7 音色 × 6 档语速 × 段落级流水线合成 × 五语言 UI，全 14 主题章节页零模板改动覆盖（app.js 契约面），backend-go Go 源码零改动（重启仅为刷 staticVer 缓存穿透）；广告段/占位段/空章三重过滤保证朗读内容纯净。
+- 移交下一轮：①上游配额恢复后补真实音频播放 E2E（高亮推进+段间衔接+自动连播评估）②服务端缓存清理 cron（现 400MB 被动淘汰已够用）③朗读进度跨页记忆（读到第 x 段离开后回页续读）④adm 面板可评估朗读功能开关位（SiteSetting）。

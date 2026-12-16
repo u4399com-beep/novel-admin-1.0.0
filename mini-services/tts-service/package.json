@@ -1,0 +1,14 @@
+{
+  "name": "tts-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "novel-admin AI 朗读侧车：7 音色 TTS 合成 + 磁盘缓存（R203）",
+  "type": "module",
+  "scripts": {
+    "dev": "flock -n /tmp/tts-service.lock bun run index.ts",
+    "start": "flock -n /tmp/tts-service.lock bun run index.ts"
+  },
+  "dependencies": {
+    "z-ai-web-dev-sdk": "^0.0.18"
+  }
+}

@@ -13,9 +13,11 @@ case "${1:-}" in
     echo "[ensure] --restart：清杀既有实例后重建"
     pkill -f 'backend-go/run.sh' 2>/dev/null; pkill -f 'scraper-go/run.sh' 2>/dev/null
     pkill -f 'stealth-service/run.sh' 2>/dev/null; pkill -f 'translate-service/run.sh' 2>/dev/null
+    pkill -f 'tts-service/run.sh' 2>/dev/null
     pkill -f 'libretranslate/run.sh' 2>/dev/null; sleep 1
     pkill -x backend-go 2>/dev/null; pkill -x scraper-go 2>/dev/null
     pkill -f 'bun dist/translate-service.js' 2>/dev/null; pkill -f 'bun run index.ts' 2>/dev/null
+    pkill -f 'bun dist/tts-service.js' 2>/dev/null
     pkill -f 'venv/bin/python3 server.py' 2>/dev/null
     pkill -f 'libretranslate' 2>/dev/null; sleep 1
     ;;
@@ -41,6 +43,15 @@ if [ -f "$ROOT/mini-services/translate-service/index.ts" ] \
   if ! curl -s --max-time 2 http://127.0.0.1:3032/api/health | rg -q '"ok":true'; then
     if ! pgrep -f 'translate-service/run.sh' >/dev/null 2>&1; then
       (cd "$ROOT/mini-services/translate-service" && nohup ./run.sh >>/tmp/translate-service.log 2>&1 &)
+    fi
+  fi
+fi
+# tts（R203：AI 朗读侧车 :3033，7 音色 TTS + 磁盘缓存；可选组件不进 OK 早退，
+# 拉起模式与 translate 同构：bundle 在场才拉，探活 /health，进程存活判断防 flock 竞争）
+if [ -f "$ROOT/mini-services/tts-service/dist/tts-service.js" ]; then
+  if ! curl -s --max-time 2 http://127.0.0.1:3033/health | rg -q '"ok":true'; then
+    if ! pgrep -f 'tts-service/run.sh' >/dev/null 2>&1; then
+      (cd "$ROOT/mini-services/tts-service" && nohup ./run.sh >>/tmp/tts-service.log 2>&1 &)
     fi
   fi
 fi
