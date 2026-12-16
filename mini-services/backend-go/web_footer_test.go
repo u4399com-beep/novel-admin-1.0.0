@@ -277,7 +277,8 @@ func TestSharedFooterBlocksRender(t *testing.T) {
 		title := "友情链接"
 		fleetTitle := "站群导航"
 		if theme == "101kks" {
-			title, fleetTitle = "友情連結", "站群導航"
+			// R204: 101kks 主题硬编码繁体已归一简体（前台渲染语种匹配指令），断言同步
+			title, fleetTitle = "友情连结", "站群导航"
 		}
 		if !strings.Contains(out, title) || !strings.Contains(out, "友链甲") {
 			t.Fatalf("%s 应渲染友情链接区块（%s/友链甲）", theme, title)

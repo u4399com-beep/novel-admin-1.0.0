@@ -6534,3 +6534,22 @@ Work Log:
 Stage Summary:
 - 广告控制系统全链闭环：9 位注册表（8 模板位+1 段落注入位）× 三种条目形态 × 设备/时间窗定向 × admin 即时管控，SEO 面零损（广告为 template.HTML 注入不进 API/TXT/Legado 书源面，obf 对 script 透传、i18n sweep 仅碰汉字文本）；架构与 R201 分离路线完全正交（纯 Go 全栈内聚交付）。
 - 移交下一轮：①展示/点击计数（AdItem counters 列+/api/ads/track 端点）为最自然增量②per-slot 渲染上限与 weight 已 cap 3，轮播/随机权重策略可评估③101kks 章节页独立骨架无页脚，chapter_bottom 落点已在 #kks-pager 前如需页脚位可再议④站群站点（SiteSite）级广告差异（当前全站共用一份条目）。
+
+---
+Task ID: R204-lang-match-and-ad-placeholders
+Agent: Z.ai Code (main)
+Task: 用户两指令——①「注意前台渲染要和选择的语种匹配，例如选择了简体中文前台的所有文字就都要是简体」②「将所有广告位都用占位图填充上，并且要支持html、js等代码」。
+
+Work Log:
+- 【语种泄漏普查】数据面已净（t2s 存量回填成效实证：Novel.title 966 扫 0 命中/正文抽样 600 中 1 误报/标题简介几乎全简体——AppMeta t2sBackfillV1 已清历史）；泄漏点=101kks 主题整套装硬编码繁体 UI 字串（该主题复刻繁体站 DNA：搜尋書名/熱門書單推薦/熱門標籤/友情連結/暫無/點擊排行/我的書籤/繼續閱讀…遍布 8 模板+101kks.js 5 行 JS 串），zh-CN 路径 sweep 直通（webi18n_sweep lang==zh-CN 跳过）故全部泄漏。
+- 【归一修复】用后端同款 zhconv 1.4.3 字表（t2sChars 4704+t2sPhrases 2481 解析复用）做 python 转换器，101kks 9 文件全量繁→简（词组优先于单字，与数据面转换同源同口径）；模板 mtime 热生效零编译。泄漏证据固定（修复前 ?lang=zh-CN 实测 熱門書單推薦/搜尋×8/友情連結×2）→ 修复后 zh-CN 繁体检索零命中+简体锚点渲染 ✓。
+- 【反向链验证】zh-Hant 选择经 sweep 未命中段 OpenCC 同步补译（webi18n_sweep L505/611 秒级词典）自动转回繁体：实测 搜尋×15/熱門書單推薦/友情連結 ✓——「源码存简体、按所选语种渲染」架构闭环（繁体风格偏好经语种选择保留，非主题硬编码）。
+- 【前台语种切换器】用户「选择语种」缺 UI 载体（geo-auto 判定不可改）——trxsw 顶栏加 <select id="trx-lang">：简体中文/繁體中文/English/日本語/한국어 五语种（webLangSupported 白名单同口径），onchange 写 jxzw-lang cookie（180 天，与 geo 首判持久化同键）+reload；$.Lang 回显选中态；langMode force/off 管理面优先语义不变。浏览器矩阵实测：zh-CN（html lang=zh-CN+全中文 chrome+零英文）/zh-Hant（編輯推薦/閱讀記錄 繁体 chrome，切换器 label 亦被 sweep 转為「語言切換」属性面同 Cover）/en（Bookmark Us 字典 chrome）三态全过+cookie 持久化 ✓。
+- 【广告占位图】web/static/ads/ 九张 SVG 线框占位图（槽位中文名+key+推荐尺寸+「支持图片/html/js」标注，米金色系避蓝靛，viewBox 自适应 max-width:100%）；API 填充 9 条 image 型条目（content=/static/ads/{slot}.svg，overview 9 槽位各 1 条启用态）。渲染矩阵：jiuxiao 活跃主题全 9 槽位 9/9（home×3/book×2/chapter×3/list×1）+101kks 抽查 ✓；chapter_mid 占位图段落间裸渲染合法性复验（前邻 </p>✓、p 内 ad div=0）✓。
+- 【html/js 执行性实证】临时条目（home_mid，html 型）内嵌 <script>(function(){el.textContent='JS-EXEC-OK-'+(6*7)})()</script>——浏览器实测 DOM textContent='JS-EXEC-OK-42'（脚本真实执行+算术求值+DOM 改写）+dataset 标记；obf 管线 script 保护表（obfProtectedContent 逐字节透传）与 i18n sweep script/style/pre/code/textarea 整体跳过（webi18n_sweep L55）双保险下 JS 广告码可用性成立；验证后临时条目删除，站点仅留 9 张占位图。
+- 【测试对齐】TestSharedFooterBlocksRender 断言 101kks 页脚标题随主题归一同步（友情連結→友情连结，zhconv 連結→连结 词组口径；站群導航→站群导航）——意图不变（区块渲染断言）仅字面更新；gofmt/vet 零输出；全量 test 64.7s 绿。
+
+Stage Summary:
+- 语种匹配闭环：数据面（t2s 已净）+主题面（101kks 归一简体）+UI 载体（五语种切换器）三层齐备——选择 zh-CN 即全站简体（浏览器实测零英文零繁体）、zh-Hant 即 OpenCC 全繁转换、en 即字典 chrome；geo-auto 判定行为不变（用户可经切换器覆盖，cookie 180 天）。
+- 广告位运营态：9 槽位占位图填充完毕（SVG 自适应线框）+html/js 代码广告执行性实证（广告主可直接投放 script 类代码，obf/sweep 双保护不破坏）；广告控制系统自此可即时商用。
+- 移交下一轮：①en/ja/ko 数据内容 TranslationCache 未命中回退原文（chrome 已译/内容原文混排=R160 既定 fallback，量大预热有 translate-warm 管线）②其余主题 JS 字串的 zh-Hant 客户端字典（jiuxiaozw 先例模式）可逐主题补齐③trxsw 主题导航分类标签随 DB 分类名渲染（切换主题时中文化程度不一属主题 DNA 设计取舍）。

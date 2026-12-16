@@ -1,5 +1,5 @@
 /**
- * 101kks.js —— 101看書主题私有交互（vanilla JS，零依赖）。
+ * 101kks.js —— 101看书主题私有交互（vanilla JS，零依赖）。
  * 移植自 src/themes/101kks React 状态交互：
  *  1) 移动端抽屉 / 阅读足迹浮层 / 收藏提示
  *  2) 书籍页：书架（101kks.shelf）/ 投推荐票计数 / 三选项卡 / 侧栏 热门-完本 切换 / 五星评分
@@ -58,7 +58,7 @@
   if (histPanel) Array.prototype.forEach.call(histPanel.querySelectorAll('[data-kks-hist-close]'), function (b) { b.addEventListener('click', closeHist); });
 
   Array.prototype.forEach.call(document.querySelectorAll('.kks-fav'), function (b) {
-    b.addEventListener('click', function () { window.alert('請按 Ctrl+D（Mac 為 ⌘+D）將本站加入收藏夾。'); });
+    b.addEventListener('click', function () { window.alert('请按 Ctrl+D（Mac 为 ⌘+D）将本站加入收藏夹。'); });
   });
 
   /* ---------- 2) 书籍页 ---------- */
@@ -67,7 +67,7 @@
     var nid = shelfBtn.getAttribute('data-novel-id');
     var label = document.getElementById('kks-shelf-label');
     var renderShelf = function (on) {
-      if (label) label.textContent = on ? '已在書架' : '加入書架';
+      if (label) label.textContent = on ? '已在书架' : '加入书架';
       var svg = shelfBtn.querySelector('svg');
       if (svg) svg.setAttribute('fill', on ? 'currentColor' : 'none');
     };
@@ -154,7 +154,7 @@
         svg.setAttribute('fill', on ? '#f5a623' : 'none');
       });
       var lbl = document.getElementById('kks-rating-label');
-      if (lbl) lbl.textContent = n > 0 ? n + '.0 分' : '點擊評分';
+      if (lbl) lbl.textContent = n > 0 ? n + '.0 分' : '点击评分';
     };
     Array.prototype.forEach.call(rating.querySelectorAll('[data-star]'), function (s) {
       s.addEventListener('click', function () { setStars(Number(s.getAttribute('data-star'))); });
@@ -250,7 +250,7 @@
       var sizeEl = document.getElementById('kks-font-size');
       if (sizeEl) sizeEl.textContent = prefs.fontSize + 'px';
       var bgLabel = document.getElementById('kks-bg-label');
-      if (bgLabel) bgLabel.textContent = prefs.scene === 'night' ? '夜間' : '日間';
+      if (bgLabel) bgLabel.textContent = prefs.scene === 'night' ? '夜间' : '日间';
       Array.prototype.forEach.call(reader.querySelectorAll('.kks-bg'), function (b) {
         var on = b.getAttribute('data-bg') === prefs.scene;
         b.style.transform = on ? 'scale(1.1)' : '';
@@ -275,7 +275,7 @@
       var nightBtn = document.getElementById('kks-night-btn');
       if (nightBtn) nightBtn.className = prefs.scene === 'night' ? BTN_ON : BTN_IDLE;
       var nightBtnM = document.getElementById('kks-night-btn-m');
-      if (nightBtnM) nightBtnM.textContent = prefs.scene === 'night' ? '日間' : '夜間';
+      if (nightBtnM) nightBtnM.textContent = prefs.scene === 'night' ? '日间' : '夜间';
     }
 
     function stepSize(dir) {
@@ -333,13 +333,13 @@
       if (flash) {
         var hint = document.getElementById('kks-ch-hint');
         if (hint) {
-          hint.textContent = '✓ 書籤已保存';
-          window.setTimeout(function () { hint.textContent = '打開章節時自動記錄閱讀進度'; }, 1500);
+          hint.textContent = '✓ 书签已保存';
+          window.setTimeout(function () { hint.textContent = '打开章节时自动记录阅读进度'; }, 1500);
         }
         var save2 = document.getElementById('kks-save-btn2');
         if (save2) {
           save2.textContent = '✓ 已收藏';
-          window.setTimeout(function () { save2.textContent = '書籤'; }, 1500);
+          window.setTimeout(function () { save2.textContent = '书签'; }, 1500);
         }
       }
     }
