@@ -4,6 +4,7 @@
     <h2 class="fb-h2" style="margin:0">{{.Chapter.title}}</h2>
     <a class="fb-more" href="{{bookURL .Novel.id}}">返回书页 {{.Novel.title}}</a>
   </div>
+  {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
   <div class="fb-reader-tools">
     <button type="button" id="fb-font-dec">A-</button>
     <button type="button" id="fb-font-inc">A+</button>
@@ -11,8 +12,9 @@
   </div>
   <hr style="border:0;border-top:1px solid #e5e5e5">
   <div class="fb-content" id="fb-chapter-content" data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}">
-    {{range .Paragraphs}}<p>{{.}}</p>{{else}}<p class="py-8 text-center text-sm opacity-70">本章内容为空，正文正在后台采集中，请稍后返回阅读。</p>{{end}}
+    {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p>{{.}}</p>{{end}}{{else}}<p class="py-8 text-center text-sm opacity-70">本章内容为空，正文正在后台采集中，请稍后返回阅读。</p>{{end}}
   </div>
+  {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
   <div class="fb-chapter-nav">
     {{if .Prev}}<a class="fb-pager-btn" href="{{chapterURL .Prev.id}}">上一章</a>{{else}}<span class="fb-pager-btn" style="opacity:.4">上一章</span>{{end}}
     <a class="fb-pager-btn" href="{{tocURL .Novel.id}}">目录</a>

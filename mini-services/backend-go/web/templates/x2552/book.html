@@ -8,6 +8,7 @@ h1 全文阅读 → 属性表格+封面 → 按钮排（.btnlinks）→ 内容�
   <div class="min-w-0 flex-1 lg:w-[760px] lg:max-w-[760px] lg:flex-none">
     <div class="border border-[#E4E4E4] bg-white">
       <div class="h-[2px] border-b border-[#33CCFF] bg-[#D9EDFF]"></div>
+      {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
       <h1 class="text-center text-[20px] leading-[65px] text-[#333]">{{.Novel.title}} 全文阅读</h1>
 
@@ -107,4 +108,5 @@ h1 全文阅读 → 属性表格+封面 → 按钮排（.btnlinks）→ 内容�
     </div>
   </div>
 </div>
+{{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

@@ -4,6 +4,7 @@ HomeCustomBlocks 契约：首页无分类板块，置于首个主体内容区（
 分别以 .RankUpdates / .RankFinished 承载，插入点与行样式不变。 */}}
 {{define "content"}}
 <div class="mx-auto mt-1 w-[90%] max-w-[1200px]">
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
   {{/* 后台自定义图文区块（小编精选等）：theme-extras HomeCustomBlocks 同构 */}}
   <div class="mt-3">
@@ -23,6 +24,7 @@ HomeCustomBlocks 契约：首页无分类板块，置于首个主体内容区（
       </section>{{end}}
     </div>{{end}}
   </div>
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   <div class="grid gap-5 md:grid-cols-[minmax(0,73%)_minmax(0,1fr)] md:gap-[2%]">
 
@@ -99,5 +101,6 @@ HomeCustomBlocks 契约：首页无分类板块，置于首个主体内容区（
       {{range .Site.footerLinks}}<a href="{{.url}}" target="_blank" rel="noopener noreferrer" class="cursor-pointer text-[#00886d] transition-colors duration-200 hover:text-[#f50]">{{.label}}</a>{{end}}
     </span>
   </section>
+  {{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

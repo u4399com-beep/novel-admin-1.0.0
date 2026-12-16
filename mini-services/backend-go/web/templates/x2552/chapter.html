@@ -16,6 +16,7 @@
     <span class="min-w-0 truncate text-[#999]">{{.Chapter.title}}</span>
     <a href="{{bookURL .Novel.id}}" class="ml-auto inline-block shrink-0 cursor-pointer text-[#2F468F] hover:translate-x-px hover:translate-y-px hover:text-[#FF6600]">返回书页</a>
   </div>
+  {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
 
   {{/* 正文盒 */}}
   <article id="x25-paper" class="mt-2 border transition-colors" style="background:#ffffff;border-color:#E4E4E4">
@@ -81,8 +82,9 @@
       data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" data-chapter-id="{{.Chapter.id}}"
       {{if .Prev}}data-prev-id="{{.Prev.id}}"{{end}} {{if .Next}}data-next-id="{{.Next.id}}"{{end}}
       style="font-size:18px;line-height:1.8;color:#333333">
-      {{range .Paragraphs}}<p class="indent-[2em]">{{.}}</p>{{else}}<p class="py-6 text-center text-[12px] text-[#999999]">本章暂无内容，请返回目录选择其他章节。</p>{{end}}
+      {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="indent-[2em]">{{.}}</p>{{end}}{{else}}<p class="py-6 text-center text-[12px] text-[#999999]">本章暂无内容，请返回目录选择其他章节。</p>{{end}}
     </div>
+    {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
     {{/* 章尾导航 */}}
     <footer class="mx-3 border-t border-dotted pb-1" style="border-color:#E4E4E4">

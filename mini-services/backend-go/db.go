@@ -91,6 +91,8 @@ func getDB() (*sql.DB, error) {
 		if _, err := db.Exec(appMetaDDL); err != nil {
 			log.Printf("[db] AppMeta 建表失败（t2s 存量回填守卫降级为每次启动重扫，幂等零写放大）: %v", err)
 		}
+		// R203: 广告控制系统双表幂等建表 + 注册表位播种（ads.go；fail-open 告警不阻断启动）
+		ensureAdSchema(db)
 		if err := ensureColumn(db, "ScrapeTask", "storageMode",
 			`ALTER TABLE "ScrapeTask" ADD COLUMN "storageMode" TEXT NOT NULL DEFAULT 'db'`); err != nil {
 			log.Printf("[db] ScrapeTask.storageMode 加列失败（TXT 存储模式不可用，默认 db 不受影响）: %v", err)

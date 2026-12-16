@@ -13,6 +13,7 @@
         <span>/</span>
         <span class="truncate">{{.Chapter.title}}</span>
       </nav>
+      {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
 
       {{/* 工具行：右对齐深灰圆形按钮 */}}
       <div class="mt-2 flex justify-end gap-2">
@@ -42,8 +43,9 @@
       <article id="fb-chapter-content" class="mt-6" style="font-size:18px;line-height:1.8;color:#333333"
         data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" data-chapter-id="{{.Chapter.id}}"
         {{if .Prev}}data-prev-id="{{.Prev.id}}"{{end}} {{if .Next}}data-next-id="{{.Next.id}}"{{end}}>
-        {{range .Paragraphs}}<p class="break-words indent-[2em]">{{.}}</p>{{else}}<p class="py-10 text-center text-sm text-[#999]">本章內容為空，請返回目錄選擇其他章節。</p>{{end}}
+        {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="break-words indent-[2em]">{{.}}</p>{{end}}{{else}}<p class="py-10 text-center text-sm text-[#999]">本章內容為空，請返回目錄選擇其他章節。</p>{{end}}
       </article>
+      {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
       {{/* 底部翻页条：4 等分按钮 */}}
       <div id="kks-pager" class="mt-8 flex overflow-hidden rounded-[3px] border text-sm transition-colors" style="border-color:rgba(0,0,0,.12);background:#fafafa">

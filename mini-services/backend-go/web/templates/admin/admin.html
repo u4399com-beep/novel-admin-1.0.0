@@ -36,6 +36,7 @@
     <button type="button" data-tab="settings" class="adm-tab">站点设置</button>
     <button type="button" data-tab="sites" class="adm-tab">站群管理</button>
     <button type="button" data-tab="translate" class="adm-tab">翻译缓存</button>
+    <button type="button" data-tab="ads" class="adm-tab">广告管理</button>
   </nav>
 </header>
 
@@ -699,6 +700,62 @@
         <li>编辑弹层中的 SEO/页脚/首页区块为 JSON 高级形态，键集与「站点设置」页一致（保存时白名单清洗）。</li>
         <li>语种模式（R163）：站点可强制语种（force:zh-CN/zh-Hant/en/ja/ko）、自动判定（auto）、关停（off）或留空跟随「站点设置」默认站点；强制/关停模式下判定链整体旁路，?lang= 与 cookie 均不覆盖。</li>
       </ul>
+    </div>
+  </section>
+
+  <!-- ============ 广告管理（R203） ============ -->
+  <section id="tab-ads" class="adm-panel hidden space-y-4">
+    <div class="adm-card">
+      <div class="mb-2 flex items-center justify-between">
+        <h2 class="adm-h2 !mb-0">广告位</h2>
+        <span class="text-[11px] text-neutral-400">保存/启停即时生效（渲染快照随写失效）；条目 HTML/JS 为有意注入，请仅投放自有素材</span>
+      </div>
+      <div id="adm-ads-slots" class="grid gap-2 md:grid-cols-2"><p class="text-xs text-neutral-400">加载中…</p></div>
+      <p class="mt-2 text-[11px] text-neutral-400">chapter_mid（章节正文中部）按段落自动注入：≥6 段插第 3 段后、3-5 段插中段、不足 3 段与 jiuxiaozw 分页阅读器主题跳过；每槽位最多渲染 3 条（weight 大者优先）。</p>
+    </div>
+
+    <div class="adm-card hidden" id="adm-ads-items-card">
+      <div class="mb-2 flex items-center justify-between">
+        <h2 class="adm-h2 !mb-0">条目列表 · <span id="adm-ads-items-slot" class="text-[13px] text-neutral-500"></span></h2>
+        <button type="button" id="adm-ads-new" class="adm-btn adm-btn-primary">+ 新建条目</button>
+      </div>
+      <div class="adm-table-wrap"><table class="adm-table">
+        <thead><tr><th>ID</th><th>类型</th><th>内容</th><th>定向</th><th>权重</th><th>时间窗</th><th>状态</th><th class="text-right">操作</th></tr></thead>
+        <tbody id="adm-ads-tbody"></tbody>
+      </table></div>
+    </div>
+
+    <div class="adm-card hidden" id="adm-ads-editor-card">
+      <h2 class="adm-h2">条目编辑 · <span id="adm-ads-editor-slot" class="text-[13px] text-neutral-500"></span></h2>
+      <form id="adm-ads-form" class="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <label class="adm-field">类型
+          <select id="adm-ads-f-type" class="adm-input">
+            <option value="html">html/js 代码片段</option>
+            <option value="image">图片广告</option>
+            <option value="text">文字链</option>
+          </select>
+        </label>
+        <label class="adm-field">设备定向
+          <select id="adm-ads-f-device" class="adm-input">
+            <option value="all">全部设备</option>
+            <option value="pc">仅 PC</option>
+            <option value="mobile">仅移动端</option>
+          </select>
+        </label>
+        <label class="adm-field block md:col-span-2">内容（html-js 源码 / 图片 URL / 文字链兜底文案，按类型填写）
+          <textarea id="adm-ads-f-content" class="adm-input font-mono text-[12px]" rows="5" maxlength="8000"></textarea>
+        </label>
+        <label class="adm-field">跳转链接（图片/文字链；http(s) 或 / 开头）<input id="adm-ads-f-link" class="adm-input" maxlength="500" placeholder="https://…"></label>
+        <label class="adm-field">标题/文案（图片 alt；文字链展示文本）<input id="adm-ads-f-title" class="adm-input" maxlength="100"></label>
+        <label class="adm-field">权重（0-99，大者优先）<input id="adm-ads-f-weight" type="number" min="0" max="99" class="adm-input" value="0"></label>
+        <label class="adm-field">启用<input type="checkbox" id="adm-ads-f-enabled" class="h-4 w-4" checked></label>
+        <label class="adm-field">开始时间（空=立即）<input id="adm-ads-f-start" type="datetime-local" class="adm-input"></label>
+        <label class="adm-field">结束时间（空=不设限）<input id="adm-ads-f-end" type="datetime-local" class="adm-input"></label>
+        <div class="md:col-span-2 flex justify-end gap-2">
+          <button type="button" id="adm-ads-cancel" class="adm-btn">取消</button>
+          <button type="submit" class="adm-btn adm-btn-primary">保存条目</button>
+        </div>
+      </form>
     </div>
   </section>
 </main>

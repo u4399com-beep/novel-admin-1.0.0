@@ -3,6 +3,7 @@
 适配：作者其它作品列表（客户端拉取）改为「搜索该作者全部作品」入口；收藏/简介折叠由 aijjxs.js。 */}}
 {{define "content"}}
 <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
   <div class="min-w-0 space-y-4">
     {{/* ① 书籍信息 */}}
     <section class="aj-card overflow-hidden">
@@ -175,4 +176,5 @@
     </section>
   </aside>
 </div>
+{{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

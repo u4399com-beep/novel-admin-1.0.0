@@ -7,6 +7,7 @@
   <nav class="nc-crumb" aria-label="面包屑">
     <a href="/">首页</a> &gt; <a href="{{bookURL .Novel.id}}">{{.Novel.title}}</a> &gt; {{.Chapter.title}}
   </nav>
+  {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
 
   {{/* 正文盒 */}}
   <article class="nc-panel">
@@ -28,8 +29,9 @@
       <div id="fb-chapter-content" class="nc-content"
         data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" data-chapter-id="{{.Chapter.id}}"
         {{if .Prev}}data-prev-id="{{.Prev.id}}"{{end}} {{if .Next}}data-next-id="{{.Next.id}}"{{end}}>
-        {{range .Paragraphs}}<p>{{.}}</p>{{else}}<p class="nc-empty">本章内容为空，请返回目录选择其他章节。</p>{{end}}
+        {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p>{{.}}</p>{{end}}{{else}}<p class="nc-empty">本章内容为空，请返回目录选择其他章节。</p>{{end}}
       </div>
+      {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
       {{/* 章尾导航 */}}
       <div class="nc-read-nav">

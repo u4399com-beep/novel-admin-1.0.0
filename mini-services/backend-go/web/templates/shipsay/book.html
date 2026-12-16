@@ -4,6 +4,7 @@ Tab 由 shipsay.js 切换，完整目录 Tab 内置跳转目录页入口。 */}}
 {{define "content"}}
 <div class="mx-auto w-full max-w-[960px] px-2 pb-6 pt-[10px]">
   <div class="space-y-[10px]">
+    {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
     {{/* 信息头 */}}
     <section class="bg-white p-4">
       <div class="flex gap-4 max-[639px]:flex-col">
@@ -88,4 +89,5 @@ Tab 由 shipsay.js 切换，完整目录 Tab 内置跳转目录页入口。 */}}
     </div>
   </div>
 </div>
+{{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

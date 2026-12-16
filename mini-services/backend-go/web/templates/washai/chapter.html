@@ -4,6 +4,7 @@
   <article class="wa-reader-panel">
     <h1 class="wa-reader-title">{{.Chapter.title}}</h1>
     <p class="wa-reader-sub">{{.Novel.title}} · <a href="{{tocURL .Novel.id}}">查看目录</a></p>
+    {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
     <div class="wa-reader-tools">
       <button type="button" id="fb-font-dec" aria-label="减小字号">A-</button>
       <button type="button" id="fb-font-inc" aria-label="增大字号">A+</button>
@@ -11,8 +12,9 @@
     </div>
     <hr class="wa-reader-divider">
     <div class="wa-content" id="fb-chapter-content" data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}">
-      {{range .Paragraphs}}<p>{{.}}</p>{{else}}<p class="wa-empty">本章内容为空，正文正在后台采集中，请稍后返回阅读。</p>{{end}}
+      {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p>{{.}}</p>{{end}}{{else}}<p class="wa-empty">本章内容为空，正文正在后台采集中，请稍后返回阅读。</p>{{end}}
     </div>
+    {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
     <div class="wa-chapter-nav">
       {{if .Prev}}<a class="wa-btn" href="{{chapterURL .Prev.id}}">上一章</a>{{else}}<span class="wa-btn is-off">上一章</span>{{end}}
       <a class="wa-btn wa-btn-ghost" href="{{tocURL .Novel.id}}">目录</a>

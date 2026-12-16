@@ -4,6 +4,7 @@
 改用 .Nav 两列分类行（保持板块位置与面板外观）。 */}}
 {{define "content"}}
 <div>
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
   <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
     <div class="min-w-0 space-y-4">
       {{/* 最新上传：Latest[14] 全量两列文字行（React「展示更多」按钮因 latest 仅 14 条从未出现，直接全量渲染） */}}
@@ -25,6 +26,7 @@
         </div>
       </section>
 
+      {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
       {{/* 封面推荐：Featured 前 6 张（88×122 左封右文卡） */}}
       {{with .Featured}}
       {{if .}}
@@ -261,5 +263,6 @@
       </div>
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

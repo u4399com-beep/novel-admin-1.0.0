@@ -10,6 +10,7 @@ Go 契约书页仅带 12 章预览（TSX 内嵌全部章节目录），完整目
     <li class="flex items-center gap-1"><span class="px-0.5 text-[#666]">»</span><a href="{{catURL .Novel.categoryId}}" class="cursor-pointer text-[#00886d] transition-colors duration-200 hover:text-[#f50]">{{.Novel.categoryName}}</a></li>
     <li class="flex items-center gap-1"><span class="px-0.5 text-[#666]">»</span><span class="max-w-[260px] truncate">{{.Novel.title}}</span></li>
   </ol>
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
   {{/* 头部信息卡 */}}
   <section class="rounded-[4px] border border-[#ccc] bg-white p-4 shadow-sm">
@@ -70,5 +71,6 @@ Go 契约书页仅带 12 章预览（TSX 内嵌全部章节目录），完整目
       {{range .Related}}<a href="{{bookURL .id}}" class="cursor-pointer text-[#00886d] transition-colors duration-200 hover:text-[#f50]">{{.title}}</a>{{end}}
     </span>
   </section>{{end}}
+  {{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

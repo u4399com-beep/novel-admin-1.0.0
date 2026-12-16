@@ -3,6 +3,7 @@
 ④最近更新区 ⑤友情链接。 */}}
 {{define "content"}}
 <div>
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
   {{/* ① 强推区：左 2×2 封面卡 + 右「上期强推」列表 */}}
   <section class="mt-1 flex flex-col gap-2 lg:flex-row">
     <div class="dd-box lg:w-[695px]">
@@ -34,6 +35,7 @@
       </div>
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   {{/* 后台自定义图文区块（小编精选等）——契约位：分类导流区上方 */}}
   {{range .HomeBlocks}}
@@ -107,5 +109,6 @@
     <a class="mr-3 text-[#548161] hover:underline" href="/">{{.siteName}}</a>
     {{range .Nav}}<a class="mr-3 text-[#548161] hover:underline" href="{{catURL .id}}">{{$n := printf "%v" .name}}{{if eq (trimSuffixStr $n "小说") $n}}{{$n}}小说{{else}}{{$n}}{{end}}</a>{{end}}
   </section>
+  {{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

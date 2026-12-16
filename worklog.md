@@ -6514,3 +6514,23 @@ Work Log:
 Stage Summary:
 - 全栈 Go 形态恢复闭环：R201 分离面整体 revert（零 force push、历史可回溯），backend-go :3000 重归全站唯一进程，scraper-go :3030 引擎不变，Next.js 前端层/端口迁移/Node 契约全部拆除，bun run dev 契约回归 scripts/dev-go.sh；R140 Legado 书源（docs/shuyuan/ 消费公开只读 API）与伪静态 18 方案别名族零改动天然无损。
 - 移交下一轮：①沙箱重置自愈新增必查项——重启后 /proc/{pid}/exe 与磁盘二进制一致性校验（旧 inode 竞态会使新代码假性失效）②R201 的 Next.js SPA 若日后需要可自历史 f43f7dd 找回（git show f43f7dd:src/...）③R202 push 待新 PAT（ghp_4sRMH 写权限失效：ls-remote 匿名读可用故正常、push 认证被拒「Invalid username or token」，与 R200 待 PAT 先例同型，本地 ahead 1 积压）。
+
+---
+Task ID: R203-ads-control-system
+Agent: Z.ai Code (main)
+Task: 用户令「加入广告控制系统」——纯 Go 全栈形态下的广告位注册表 + 条目 CRUD + 调度/设备定向 + SSR 渲染注入 + admin 管理面板全链交付。
+
+Work Log:
+- 【谱系第 8 次回卷处置】R203 开发中途沙箱再次回卷 .git（HEAD 退回 4260b32 R150 残链、R195-R202 对象库灭失、R201 残渣文件复活）而工作树完好保留 R200b 内容 + 本轮全部改动——mixed reset 纯哈希收敛（`git reset origin/main` 只重写 HEAD+index、工作树一字不动）+ 复活残渣重删（AGENTS.md/bun.lock/eslint/src/next.config 等 8 项）+ 重建比对保险（源码重建 2a39fbd3 与部署态语义等价、gofmt 全规范）。GitHub 侧 R202（09e63bf）始终安全在位。新教训：回卷事件同时复活工作树文件——收敛后必须重查 untracked 清单与重建比对。
+- 【数据面】AdSlot（位档案 key/name/description/enabled）+ AdItem（条目 type html|image|text/content/linkUrl/title/device all|pc|mobile/weight/startAt/endAt/enabled/时间窗 ms）双表 Go 侧运行时幂等建表 + 注册表位播种（INSERT OR IGNORE 不覆盖 admin 改名；SiteSite/ChapterContent 先例）；9 位注册表 Go 侧权威：home_top/home_mid/home_bottom/book_top/book_bottom/chapter_top/chapter_mid/chapter_bottom/list_top。
+- 【渲染面】快照缓存 atomic.Pointer + TTL 60s + 变更即失效（api 变更端 invalidate）；renderPage 漏斗注入 data["Ads"]（slotKey→template.HTML，空位不产出 key 零字节无布局残渣）；过滤链=位启用∧条目启用∧设备定向(isMobileUA 正则)∧时间窗(0=不设限)→weight DESC,id DESC→cap 3。模板接线行 `{{with index $ "Ads"}}{{with index . "KEY"}}{{.}}{{end}}{{end}}` 双 with 形态（$=根数据任意深度安全；单表达式形态在缺键时 index nil 报错——全量测试 TestTrxswHomeFriendMergeRender 逮到后批量改写 122 行）。
+- 【chapter_mid 段落注入】renderWebChapter 段落 []any 混挂（string 照旧转义/template.HTML 裸渲染）+ webFuncMap 注册 isAdHTML 类型判定；15 主题 chapter 循环统一 `{{if isAdHTML .}}{{.}}{{else}}<p…>{{.}}</p>{{end}}`——首版直接注入被主题 <p> 包裹成 `<p><div>` 非法 HTML（浏览器断 p），类型分支后广告块裸渲染于 </p> 与 <p> 之间（E2E 位置断言=第 3 段后✓、p>div 计数=0✓）；位置规则 len≥6→第 3 段后/3-5→中段/<3 不注入；jiuxiaozw 分页阅读器主题按 resolveSite 豁免（分页测量防扰动）；骨架章（0 段落）天然不注入。
+- 【API 面】GET overview（注册表序+DB 元数据+计数+wired 标记）/GET slots/{key}/items/POST items/PATCH items/{id}（键缺失=不动 settings 先例+终态类型化校验）/DELETE items/PATCH slots/{key}；校验 R199 风格 400（type/device/slotKey 白名单、weight 0-99、时间窗倒置、content 8000 上限）；linkUrl scheme 白名单 http(s)/相对路径（拒 javascript:/data:）+ 渲染层 adValidURLScheme 复查双闸（纵深防直改 DB）；写方法由 dispatch adminWriteBlocked deny-by-default 覆盖。
+- 【admin UI】广告管理页签（懒加载）：槽位卡 grid（名称/key/描述/启停 toggle/条目计数/未接线徽章）+ 条目表（类型/内容预览/定向/权重/时间窗/状态）+ 编辑器表单（类型/设备/内容 textarea/链接/标题/权重/启停/datetime-local 时间窗双向转换）+ data-ads-act 事件委托；广告块作用域踩坑：初插落进 initTranslateTab 子 IIFE 致 switchTab 不可见，迁移至主 IIFE。
+- 【模板接线】子代理两轮：60 文件 122 行槽位行（jiuxiaozw 双轨 home×2 处+book/chapter/category 全量；语义锚点非行号）+ 15 chapter 循环类型分支（逐文件结构审计 if/else/end 配对平衡）。
+- 【gofmt 存量归一】1.22.12 注释规范判定出 16 文件存量漂移（HEAD 同样漂移=先前轮次工具链差），gofmt -w 归一（纯注释 reflow 零语义）；gofmt/vet 全程零输出。
+- 【验证】go vet 零输出+全量 test 64.6s 绿（含 122 行模板解析）；ads_test.go 五族锁死：播种幂等（重复执行行数恒 9+改名不覆盖）/过滤契约（设备/时间窗/排序/cap/停用位/未注册 key）/HTML 安全（attr 转义&#34;口径/text 型 script 转义/html 型原样/javascript: 渲染层拒锚）/注入规则（位置表/短正文豁免/jiuxiaozw 豁免）/API 契约（10 组 400+合法链路+404 族）；E2E：overview 9 位序✓、四类条目创建、桌面/移动 UA 定向✓、未来时间窗缺席✓、槽位启停即时生效✓、15 主题四页矩阵 70/70 全渲染（jiuxiaozw home 双轨×2 符合设计）、章节 mid 裸渲染位置断言✓、浏览器 admin 广告页签槽位卡/条目表/编辑器回填（编辑 #1 · home_top 全字段）/保存流 toast+行刷新/console 零错误、访客页 2 ad-slot 容器零错误、测试条目 9 条清理后全站标记清零✓、引擎全程未断（totalOK 15602 持续增长）。
+
+Stage Summary:
+- 广告控制系统全链闭环：9 位注册表（8 模板位+1 段落注入位）× 三种条目形态 × 设备/时间窗定向 × admin 即时管控，SEO 面零损（广告为 template.HTML 注入不进 API/TXT/Legado 书源面，obf 对 script 透传、i18n sweep 仅碰汉字文本）；架构与 R201 分离路线完全正交（纯 Go 全栈内聚交付）。
+- 移交下一轮：①展示/点击计数（AdItem counters 列+/api/ads/track 端点）为最自然增量②per-slot 渲染上限与 weight 已 cap 3，轮播/随机权重策略可评估③101kks 章节页独立骨架无页脚，chapter_bottom 落点已在 #kks-pager 前如需页脚位可再议④站群站点（SiteSite）级广告差异（当前全站共用一份条目）。

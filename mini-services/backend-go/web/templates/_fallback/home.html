@@ -9,6 +9,7 @@
     <span>{{T $.Lang "今日更新"}} <b>{{.Stats.todayUpdates}}</b>{{T $.Lang "章"}}</span>
   </div>
 </div>
+{{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
 {{/* 后台自定义图文区块（小编精选等）——契约：位于小说分类板块上方 */}}
 {{range .HomeBlocks}}
@@ -24,6 +25,7 @@
   </div>
 </div>
 {{end}}
+{{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
 <div class="fb-panel">
   <h2 class="fb-h2">小说分类</h2>
@@ -69,4 +71,5 @@
       <span class="fb-novel-meta">{{if $n.wordCount}}{{wcFmt $n.wordCount}}{{else}}—{{end}}</span></li>{{end}}
   </ul>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

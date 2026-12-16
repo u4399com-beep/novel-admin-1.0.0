@@ -3,6 +3,7 @@
 <nav class="wa-crumbs" aria-label="面包屑">
   <a href="/">首页</a> › <a href="{{catURL .Novel.categoryId}}">{{.CategoryName}}</a> › <span>{{.Novel.title}}</span>
 </nav>
+{{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
 <div class="wa-panel">
   <div class="wa-book-head">
@@ -63,4 +64,5 @@
   </div>
 </div>
 {{end}}
+{{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

@@ -3,6 +3,7 @@
 三榜单（排名圆标 top3 橙 top10 蓝）。 */}}
 {{define "content"}}
 <div>
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
   {{/* ① 热门小说推荐 */}}
   <section class="nc-panel">
     <div class="nc-panel-hd">
@@ -29,6 +30,7 @@
       </div>
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   {{/* ② 后台自定义图文区块（小编精选等） */}}
   {{range .HomeBlocks}}
@@ -98,4 +100,5 @@
     </section>
   </div>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

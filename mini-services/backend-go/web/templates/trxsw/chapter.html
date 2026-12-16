@@ -19,6 +19,7 @@ TSX 的书架/推荐按钮行保留为 trxsw.js 驱动；章尾「热门推荐�
         <button type="button" data-trx-vote class="cursor-pointer hover:text-[#FF6600]">推荐本书</button>
       </div>
     </div>
+    {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
 
     {{/* 居中章节标题 */}}
     <h1 class="py-3 text-center text-lg font-bold text-[#333]">{{.Chapter.title}}</h1>
@@ -47,11 +48,12 @@ TSX 的书架/推荐按钮行保留为 trxsw.js 驱动；章尾「热门推荐�
     <article class="mt-3 border border-[#D8E8F6] bg-white px-4 py-6 transition-colors sm:px-10">
       <div class="mx-auto w-[92%] max-w-[760px] break-words md:w-[85%]">
         <div id="fb-chapter-content" data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}"{{if .Prev}} data-prev-url="{{chapterURL .Prev.id}}"{{end}}{{if .Next}} data-next-url="{{chapterURL .Next.id}}"{{end}}>
-          {{range .Paragraphs}}<p class="indent-[2em]">{{.}}</p>{{else}}<p class="py-6 text-center text-sm text-[#8FA6C0]">本章内容为空</p>{{end}}
+          {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="indent-[2em]">{{.}}</p>{{end}}{{else}}<p class="py-6 text-center text-sm text-[#8FA6C0]">本章内容为空</p>{{end}}
         </div>
         <p class="mt-6 text-center text-[11px] text-[#8FA6C0]">{{if .Chapter.wordCount}}本章约 {{.Chapter.wordCount}} 字 · {{end}}键盘 ← / → 也可翻章{{/* Task 28-c: 骨架章节不显示「本章约 0 字」 */}}</p>
       </div>
     </article>
+    {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
     {{/* 尾部按钮排 */}}
     <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">

@@ -64,14 +64,16 @@
     </div>
   </div>
 
+  {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
   {{/* 正文卡：公共契约容器（app.js 记录继续阅读/字号兜底，aijjxs.js 接管场景与字号档位） */}}
   <article id="fb-chapter-content" class="aj-reader-paper mx-auto mt-4 w-[calc(100%-24px)] max-w-[1080px] px-[clamp(24px,4vw,40px)] py-[clamp(24px,4vw,40px)] sm:w-[94%]"
     data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" data-chapter-id="{{.Chapter.id}}"
     {{if .Prev}}data-prev-id="{{.Prev.id}}"{{end}} {{if .Next}}data-next-id="{{.Next.id}}"{{end}}
     style="color:var(--r-ink);line-height:1.8">
-    {{range .Paragraphs}}<p class="aj-reader-para break-words">{{.}}</p>{{else}}<p class="py-8 text-center text-sm opacity-70">本章内容为空，请返回目录选择其他章节。</p>{{end}}
+    {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="aj-reader-para break-words">{{.}}</p>{{end}}{{else}}<p class="py-8 text-center text-sm opacity-70">本章内容为空，请返回目录选择其他章节。</p>{{end}}
   </article>
 
+  {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
   {{/* 翻页条 */}}
   <div class="aj-reader-paper mx-auto mt-4 w-[calc(100%-24px)] max-w-[1080px] px-4 py-3.5 sm:w-[94%]">
     <div class="flex flex-wrap items-center justify-center gap-2">

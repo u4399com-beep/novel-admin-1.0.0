@@ -2,6 +2,7 @@
 对齐 jiuxiaozw.com 首页信息架构：轮播 + 推薦書籍/最近更新/書單/分類書庫 四区。 */}}
 {{define "content"}}
 {{$f := .Featured}}
+{{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 {{if $f}}{{$n3 := 3}}
 <section class="jx-carousel" aria-label="每日精选推荐" aria-roledescription="轮播图">
   <div class="jx-track">
@@ -27,6 +28,7 @@
   <span>总字数 <b style="color:var(--text)">{{wcFmt .Stats.totalWordCount}}</b></span>
   <span>今日更新 <b style="color:var(--text)">{{.Stats.todayUpdates}}</b> 章</span>
 </div>
+{{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
 {{/* 推荐书籍（编辑推荐，全量 12） */}}
 {{if $f}}
@@ -91,4 +93,5 @@
     {{range .Nav}}<a class="jx-chip" href="{{catURL .id}}">{{.name}}<sup>{{.novelCount}}</sup></a>{{end}}
   </div>
 </section>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

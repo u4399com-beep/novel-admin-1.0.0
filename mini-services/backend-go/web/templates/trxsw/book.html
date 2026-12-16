@@ -3,6 +3,7 @@ Go 契约 .Chapters 为最早 12 章预览（TSX 最近章节取全量末 12 条
 书架/推荐由 trxsw.js（localStorage trxsw-shelf）；TXT 下载按源站语义保留禁用态。 */}}
 {{define "content"}}
 <div class="mx-auto w-full max-w-[980px] px-2 py-3">
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
   {{/* 居中大标题 */}}
   <h1 class="text-center text-xl font-bold text-[#333]">{{.Novel.title}}</h1>
@@ -76,5 +77,6 @@ Go 契约 .Chapters 为最早 12 章预览（TSX 最近章节取全量末 12 条
       </div>
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

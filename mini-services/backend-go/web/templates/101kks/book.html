@@ -11,6 +11,7 @@
     <span class="text-[#bbb]">/</span>
     <span class="truncate text-[#666]">{{.Novel.title}}</span>
   </nav>
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
   <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-5">
     {{/* 主栏 */}}
@@ -196,5 +197,6 @@
       </section>
     </aside>
   </div>
+  {{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

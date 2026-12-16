@@ -10,6 +10,7 @@
   <ul>{{range .Latest}}<li><a href="{{bookURL .id}}">{{.title}}</a></li>{{end}}</ul>
 </section>
 <h1 class="sr-only">{{$sn}}</h1>
+{{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
 {{/* ---------- 桌面端（.rl 暖纸作用域） ---------- */}}
 <div class="desktop-home rl hidden md:block">
@@ -43,6 +44,7 @@
     </div>
   </section>
   {{end}}
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   {{/* 书单横带：数据面 6 组 + 后台自定义区块；色调 6 色循环；桌面卡 4 张随实际（R161 用户指令：PC 每模块 4 本，2 列网格天然 2x2）；
   角标「全部 N 本」= min(频道全集总数, 10)（R155 展示上限，ListTotals 与 /list/<kind>
@@ -109,6 +111,8 @@
     </div>
   </section>
   {{end}}
+{{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
+{{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   {{template "jxzw-mband" dict "lang" $.Lang "title" (T $.Lang "小编精选") "tag" (T $.Lang "编辑们正在追的作者与故事。") "href" "/list/featured" "total" (index $t "featured") "novels" (slice3 $f 3) "tone" 1 "id" "jxzw-m-hero"}}
   {{template "jxzw-mband" dict "lang" $.Lang "title" (T $.Lang "热门小说") "tag" (T $.Lang "全书库点击最高的作品，人气之选。") "href" "/list/hot" "total" (index $t "hot") "novels" .Hot "tone" 2 "id" "jxzw-m-hot"}}
@@ -135,6 +139,7 @@
     </div>
   </section>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}
 
 {{/* jxzw-band 桌面横带（rl-band + rl-hz 卡 1-4，R161 用户指令 PC 每模块 4 本） */}}

@@ -7,6 +7,7 @@
   <span>总字数<b>{{wcFmt .Stats.totalWordCount}}</b></span>
   <span>今日更新<b>{{.Stats.todayUpdates}}</b>章</span>
 </div>
+{{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
 {{/* 后台自定义图文区块（小编精选等）——契约：位于分类板块上方 */}}
 {{range .HomeBlocks}}
@@ -25,6 +26,7 @@
   </div>
 </div>
 {{end}}
+{{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
 <div class="wa-panel">
   <h2 class="wa-panel-h">小说分类</h2>
@@ -71,4 +73,5 @@
       <span class="wa-rank-meta">{{if $n.wordCount}}{{wcFmt $n.wordCount}}{{else}}—{{end}}</span></li>{{end}}
   </ul>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

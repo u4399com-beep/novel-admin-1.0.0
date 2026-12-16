@@ -169,6 +169,7 @@
     if (name === 'tasks' && !tasksLoaded) { tasksLoaded = true; refreshTasks(true); }
     if (name === 'rules' && !rulesLoaded) { rulesLoaded = true; refreshRules(true); }
     if (name === 'translate' && !translateLoaded) { translateLoaded = true; refreshTranslateCache(); }
+    if (name === 'ads' && !adsLoaded) { adsLoaded = true; refreshAdsOverview(); }
   }
 
   function initTabs() {
@@ -2303,6 +2304,182 @@ async function translateCacheClear(novelId, target) {
   return d;
 }
 
+  /* ==================== 广告管理（R203） ==================== */
+
+  var adsLoaded = false;
+  var adsCurrentSlot = null;
+  var adsEditingId = null;
+
+  function adsP2(n) { return (n < 10 ? '0' : '') + n; }
+  function adsFmtTime(ms) {
+    if (!ms || ms <= 0) return '—';
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + adsP2(d.getMonth() + 1) + '-' + adsP2(d.getDate()) + ' ' + adsP2(d.getHours()) + ':' + adsP2(d.getMinutes());
+  }
+  function adsToLocalInput(ms) {
+    if (!ms || ms <= 0) return '';
+    var d = new Date(ms);
+    return d.getFullYear() + '-' + adsP2(d.getMonth() + 1) + '-' + adsP2(d.getDate()) + 'T' + adsP2(d.getHours()) + ':' + adsP2(d.getMinutes());
+  }
+  function adsInputToMs(v) { return v ? (new Date(v).getTime() || 0) : 0; }
+
+  async function refreshAdsOverview() {
+    var wrap = $('#adm-ads-slots');
+    if (!wrap) return;
+    try {
+      var d = await api('GET', '/api/ads/overview');
+      var html = '';
+      d.slots.forEach(function (s) {
+        var wired = s.wired ? '' : ' <span class="adm-badge adm-badge-warn">未接线</span>';
+        html += '<div class="flex items-center justify-between gap-2 rounded border border-neutral-200 px-3 py-2">' +
+          '<div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><b class="text-[13px]">' + escapeHtml(s.name) + '</b>' +
+          '<code class="text-[11px] text-neutral-500">' + escapeHtml(s.key) + '</code>' +
+          (s.enabled ? '' : '<span class="adm-badge adm-badge-neutral">已停用</span>') + wired + '</div>' +
+          '<div class="text-[11px] text-neutral-500">' + escapeHtml(s.description || '') + '</div></div>' +
+          '<div class="flex items-center gap-1.5 whitespace-nowrap">' +
+          '<span class="text-[11px] text-neutral-500">条目 <b class="tabular-nums">' + s.itemCount + '</b> · 启用 <b class="tabular-nums">' + s.enabledItemCount + '</b></span>' +
+          '<button type="button" class="adm-btn-xs" data-ads-act="slot-toggle" data-key="' + escapeHtml(s.key) + '" data-on="' + (s.enabled ? '1' : '0') + '">' + (s.enabled ? '停用' : '启用') + '</button>' +
+          '<button type="button" class="adm-btn-xs" data-ads-act="slot-open" data-key="' + escapeHtml(s.key) + '" data-name="' + escapeHtml(s.name) + '">管理条目</button>' +
+          '</div></div>';
+      });
+      wrap.innerHTML = html || '<p class="text-xs text-neutral-400">无槽位</p>';
+    } catch (err) { handleErr(err); }
+  }
+
+  async function refreshAdsItems() {
+    var tbody = $('#adm-ads-tbody');
+    if (!tbody || !adsCurrentSlot) return;
+    try {
+      var d = await api('GET', '/api/ads/slots/' + encodeURIComponent(adsCurrentSlot) + '/items');
+      var typeNames = { html: 'html/js', image: '图片', text: '文字链' };
+      var devNames = { all: '全部', pc: 'PC', mobile: '移动' };
+      var rows = '';
+      d.items.forEach(function (it) {
+        var sched = (it.startAt > 0 || it.endAt > 0) ? adsFmtTime(it.startAt) + ' ~ ' + adsFmtTime(it.endAt) : '长期有效';
+        var preview;
+        if (it.type === 'html') {
+          var src = it.content || '';
+          preview = '<code class="text-[11px]">' + escapeHtml(src.slice(0, 60)) + (src.length > 60 ? '…' : '') + '</code>';
+        } else {
+          preview = escapeHtml(it.title || it.content || '');
+        }
+        rows += '<tr>' +
+          '<td class="tabular-nums text-neutral-500">' + it.id + '</td>' +
+          '<td><span class="adm-badge adm-badge-neutral">' + (typeNames[it.type] || escapeHtml(it.type)) + '</span></td>' +
+          '<td class="max-w-[240px] truncate">' + preview + '</td>' +
+          '<td class="text-[11px]">' + (devNames[it.device] || escapeHtml(it.device)) + '</td>' +
+          '<td class="tabular-nums">' + it.weight + '</td>' +
+          '<td class="text-[11px] whitespace-nowrap">' + sched + '</td>' +
+          '<td>' + (it.enabled ? '<span class="adm-badge adm-badge-ok">启用</span>' : '<span class="adm-badge adm-badge-neutral">停用</span>') + '</td>' +
+          '<td class="whitespace-nowrap text-right"><button type="button" class="adm-btn-xs" data-ads-act="item-edit" data-id="' + it.id + '">编辑</button> ' +
+          '<button type="button" class="adm-btn-xs adm-danger" data-ads-act="item-del" data-id="' + it.id + '">删除</button></td></tr>';
+      });
+      tbody.innerHTML = rows || '<tr><td colspan="8" class="text-center text-xs text-neutral-400">暂无条目，点击右上「+ 新建条目」</td></tr>';
+    } catch (err) { handleErr(err); }
+  }
+
+  function adsOpenEditor(it, slotKey) {
+    adsEditingId = it ? it.id : null;
+    var label = document.getElementById('adm-ads-editor-slot');
+    if (label) label.textContent = (it ? '编辑 #' + it.id : '新建') + ' · ' + slotKey;
+    var g = function (id) { return document.getElementById(id); };
+    g('adm-ads-f-type').value = it ? it.type : 'html';
+    g('adm-ads-f-device').value = it ? it.device : 'all';
+    g('adm-ads-f-weight').value = it ? it.weight : 0;
+    g('adm-ads-f-enabled').checked = it ? !!it.enabled : true;
+    g('adm-ads-f-start').value = it ? adsToLocalInput(it.startAt) : '';
+    g('adm-ads-f-end').value = it ? adsToLocalInput(it.endAt) : '';
+    g('adm-ads-f-content').value = it ? (it.content || '') : '';
+    g('adm-ads-f-link').value = it ? (it.linkUrl || '') : '';
+    g('adm-ads-f-title').value = it ? (it.title || '') : '';
+    var card = g('adm-ads-editor-card');
+    if (card) { card.classList.remove('hidden'); card.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  function adsCloseEditor() {
+    adsEditingId = null;
+    var c = document.getElementById('adm-ads-editor-card');
+    if (c) c.classList.add('hidden');
+  }
+
+  var adsForm = $('#adm-ads-form');
+  if (adsForm) adsForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!adsCurrentSlot) { toast('请先选择槽位', 'err'); return; }
+    var payload = {
+      slotKey: adsCurrentSlot,
+      type: $('#adm-ads-f-type').value,
+      device: $('#adm-ads-f-device').value,
+      weight: Number($('#adm-ads-f-weight').value) || 0,
+      enabled: $('#adm-ads-f-enabled').checked,
+      startAt: adsInputToMs($('#adm-ads-f-start').value),
+      endAt: adsInputToMs($('#adm-ads-f-end').value),
+      content: $('#adm-ads-f-content').value,
+      linkUrl: $('#adm-ads-f-link').value.trim(),
+      title: $('#adm-ads-f-title').value
+    };
+    if (payload.weight < 0 || payload.weight > 99) { toast('权重需在 0-99', 'err'); return; }
+    if (payload.startAt > 0 && payload.endAt > 0 && payload.endAt <= payload.startAt) { toast('结束时间必须晚于开始时间', 'err'); return; }
+    try {
+      if (adsEditingId) await api('PATCH', '/api/ads/items/' + adsEditingId, payload);
+      else await api('POST', '/api/ads/items', payload);
+      toast('广告条目已保存', 'ok');
+      adsCloseEditor();
+      refreshAdsItems();
+      refreshAdsOverview();
+    } catch (err) { handleErr(err); }
+  });
+  var adsCancelBtn = $('#adm-ads-cancel');
+  if (adsCancelBtn) adsCancelBtn.addEventListener('click', adsCloseEditor);
+  var adsNewBtn = $('#adm-ads-new');
+  if (adsNewBtn) adsNewBtn.addEventListener('click', function () {
+    if (adsCurrentSlot) adsOpenEditor(null, adsCurrentSlot);
+  });
+
+  document.addEventListener('click', async function (e) {
+    var t = e.target.closest('[data-ads-act]');
+    if (!t) return;
+    var act = t.dataset.adsAct;
+    if (act === 'slot-toggle') {
+      try {
+        await api('PATCH', '/api/ads/slots/' + encodeURIComponent(t.dataset.key), { enabled: t.dataset.on !== '1' });
+        toast('槽位已更新', 'ok');
+        refreshAdsOverview();
+      } catch (err) { handleErr(err); }
+      return;
+    }
+    if (act === 'slot-open') {
+      adsCurrentSlot = t.dataset.key;
+      var label = document.getElementById('adm-ads-items-slot');
+      if (label) label.textContent = (t.dataset.name || '') + '（' + t.dataset.key + '）';
+      var card = document.getElementById('adm-ads-items-card');
+      if (card) card.classList.remove('hidden');
+      adsCloseEditor();
+      refreshAdsItems();
+      return;
+    }
+    if (act === 'item-edit') {
+      if (!adsCurrentSlot) return;
+      try {
+        var d = await api('GET', '/api/ads/slots/' + encodeURIComponent(adsCurrentSlot) + '/items');
+        var it = null;
+        (d.items || []).forEach(function (x) { if (x.id === Number(t.dataset.id)) it = x; });
+        if (it) adsOpenEditor(it, adsCurrentSlot);
+        else toast('条目不存在', 'err');
+      } catch (err) { handleErr(err); }
+      return;
+    }
+    if (act === 'item-del') {
+      if (!confirm('确认删除该广告条目？')) return;
+      try {
+        await api('DELETE', '/api/ads/items/' + t.dataset.id);
+        toast('已删除', 'ok');
+        refreshAdsItems();
+        refreshAdsOverview();
+      } catch (err) { handleErr(err); }
+    }
+  });
+
 // 事件绑定（IIFE 内一次性；面板隐藏时按钮也存在，直接绑）
 (function initTranslateTab() {
   document.addEventListener('click', async function (e) {
@@ -2351,5 +2528,6 @@ async function translateCacheClear(novelId, target) {
       return;
     }
   });
+
 })();
 })();

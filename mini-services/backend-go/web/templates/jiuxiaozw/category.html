@@ -7,6 +7,7 @@
     {{range .Nav}}<a{{if eq $cat.id .id}} aria-current="page"{{end}} href="{{catURL .id}}">{{.name}}</a>{{end}}
   </nav>
 </header>
+{{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 {{with .FeaturedBlock}}{{if len .}}
 <section class="book-list-picks" aria-labelledby="book-list-picks-title">
   <h2 id="book-list-picks-title">{{T $.Lang "编辑精选"}}</h2>

@@ -14,6 +14,7 @@
     </div>
     <span class="hidden flex-none text-[12px] text-[#999] sm:block">字数 {{if .Novel.wordCount}}{{wcFmt .Novel.wordCount}}{{else}}{{if eq .Novel.status "finished"}}已完本{{else}}连载中{{end}}{{end}} · 点击 {{.Novel.clicks}}</span>{{/* Task 28-c: wordCount=0 显示状态文字而非「—」 */}}
   </div>
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
   {{/* 信息区 */}}
   <section class="dd-box dd-box-strong mt-2">
@@ -85,5 +86,6 @@
     <p class="dd-hottext px-3 py-3 text-[12px]">本书暂无章节，先去书库看看别的吧。</p>
     {{end}}
   </section>
+  {{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

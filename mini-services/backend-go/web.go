@@ -81,6 +81,13 @@ func webFuncMap() template.FuncMap {
 	return template.FuncMap{
 		// staticVer 静态资源版本号（见上）
 		"staticVer": func() string { return staticVer },
+		// isAdHTML R203 广告 chapter_mid 段落注入的类型判定：.Paragraphs 混挂
+		// string（普通段落，主题照旧包 <p>）与 template.HTML（广告块，裸渲染防
+		// <p><div> 非法嵌套）。15 主题章节循环统一 {{if isAdHTML .}}{{.}}{{else}}<p…>{{end}}。
+		"isAdHTML": func(v any) bool {
+			_, ok := v.(template.HTML)
+			return ok
+		},
 		// wcFmt 字数格式化：12345 → 1.2万字；890 → 890字
 		"wcFmt": func(v any) string {
 			n := toInt64(v)
@@ -461,6 +468,9 @@ func renderPage(w http.ResponseWriter, r *http.Request, page string, data map[st
 				t = t2.Funcs(urlStyleFuncs(urStyle, urBook))
 			}
 		}
+		// R203: 广告控制系统——渲染漏斗统一注入 data["Ads"]（slotKey→template.HTML，
+		// 模板行 {{with index (index $ "Ads") "KEY"}}{{.}}{{end}} 消费；admin 页跳过）
+		injectAdsData(r, page, data)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		var buf strings.Builder
 		if err := t.ExecuteTemplate(&buf, "layout", data); err == nil {

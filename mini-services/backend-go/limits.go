@@ -26,4 +26,13 @@ const (
 	idRangeMaxSpan      = 20000    // idTo-idFrom+1 区间长度上限（API 保存端同口径；杰奇 ID 空洞率高，全区间探活≈数小时）
 	idRangeMaxID        = 99999999 // 单个 ID 上界（8 位，防御性）
 	deadProbeAbortLimit = 60       // 连续确定性死链中止阈值（有效书页命中即清零）——对应关关 GetOrderMinId/MaxId 边界探测的防御语义：区间内连续大量死链=URL 模板或 ID 区间错配，继续遍历只会全区间空烧
+
+	// R203 广告控制系统上限：保存端校验与渲染端同口径（ads.go/api_ads.go）
+	adSlotKeyMax      = 40   // 槽位 key 长度上限
+	adNameMax         = 60   // 位名称上限
+	adDescriptionMax  = 200  // 位描述上限
+	adContentMaxRunes = 8000 // 条目 content 上限（html/js 片段形态）
+	adTitleMax        = 100  // 条目标题上限
+	adLinkURLMax      = 500  // 条目跳转链接上限
+	adWeightMax       = 99   // 权重上限（weight DESC 取前 N）
 )

@@ -17,6 +17,7 @@
 <nav class="book-breadcrumb" aria-label="{{T $.Lang "位置"}}">
   <a href="/">{{T $.Lang "首页"}}</a><span aria-hidden="true">/</span>{{if $n.categoryId}}<a href="{{catURL $n.categoryId}}">{{$n.categoryName}}</a><span aria-hidden="true">/</span>{{end}}<span aria-current="page">{{$n.title}}</span>
 </nav>
+{{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 <div class="book-hero bg-white dark:bg-[#1a1a1a] rounded-lg shadow-sm p-4 order-1">
   <div class="book-hero-main flex flex-row gap-4">
     <div class="book-hero-cover flex-shrink-0">
@@ -134,6 +135,7 @@
 </div>
 </div>
 </div>
+{{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 <div class="book-actions md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#1a1a1a]/95 backdrop-blur-md border-t border-gray-100 dark:border-[#333] z-40 shadow-[0_-8px_20px_rgba(0,0,0,0.06)]" style="padding-bottom:calc(0.75rem + env(safe-area-inset-bottom));padding-top:0.75rem;padding-left:1rem;padding-right:1rem">
   <div class="flex gap-3 max-w-md mx-auto h-11">
     <a data-shelf-book="{{$n.id}}" data-shelf-title="{{$n.title}}" class="flex-1 flex items-center justify-center space-x-1.5 rounded-full text-sm font-bold transition-all active:scale-95 bg-blue-50 dark:bg-[#26303f] text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-[#33415a]" href="{{bookURL $n.id}}" rel="nofollow"><span>{{T $.Lang "加入书架"}}</span></a>

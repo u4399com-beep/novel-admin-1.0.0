@@ -7,6 +7,7 @@
     <a href="/" class="grid h-[38px] cursor-pointer place-items-center rounded-[3px] text-[15px] text-[#00886d] transition-colors duration-200 hover:bg-[#cdf3eb] hover:text-[#f50]">全部</a>
     {{range .Nav}}<a href="{{catURL .id}}" class="grid h-[38px] cursor-pointer place-items-center rounded-[3px] text-[15px] transition-colors duration-200 {{if eq $path (catURL .id)}}bg-[#56ccb5] text-white{{else}}text-[#00886d] hover:bg-[#cdf3eb] hover:text-[#f50]{{end}}">{{.name}}</a>{{end}}
   </nav>
+  {{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 
   {{/* 图文推荐 / 热门书籍区块（theme-extras 同构） */}}
   {{if .FeaturedBlock}}<section class="mb-6" aria-label="图文推荐">

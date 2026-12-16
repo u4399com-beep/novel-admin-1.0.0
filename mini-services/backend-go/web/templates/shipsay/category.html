@@ -5,6 +5,7 @@
 <div class="mx-auto w-full max-w-[960px] px-2 pb-6 pt-[10px]">
   <div class="flex items-start gap-[10px]">
     <div class="min-w-0 flex-1 space-y-[10px]">
+      {{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
       <section class="bg-white">
         <div class="flex items-center justify-between border-b border-[#DDD] px-4 py-3">
           <div class="flex items-center gap-2 text-[15px] font-bold text-[#3E3D43]">

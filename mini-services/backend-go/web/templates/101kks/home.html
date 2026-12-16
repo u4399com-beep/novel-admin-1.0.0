@@ -4,6 +4,7 @@
 固定 [g1 g5 g8] 三色降级；標籤雲 = .Nav 分类名 + 原创题材词库（前 60）。 */}}
 {{define "content"}}
 <div class="mx-auto w-full max-w-[1112px] space-y-4 px-3 py-4 sm:px-4">
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
   {{/* 搜索 Hero 盒 */}}
   <section class="rounded-[3px] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,.12),0_1px_2px_rgba(0,0,0,.24)] sm:p-5">
@@ -54,6 +55,7 @@
     </section>{{end}}
   </div>
   {{end}}
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   {{/* 熱門書單推薦（hot 前 6；书单卡：紫渐变迷你封面区 + 信息列） */}}
   <section class="rounded-[3px] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,.12),0_1px_2px_rgba(0,0,0,.24)] sm:p-5">
@@ -117,5 +119,6 @@
       <a href="/search?q=無限流" class="inline-flex h-[26px] cursor-pointer items-center whitespace-nowrap rounded-[10px] border border-[#56a6c3] bg-[rgb(232,244,255)] px-2.5 text-[12.8px] text-[#1f6cb2] transition-colors hover:bg-[#dcecfa]">無限流</a>
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

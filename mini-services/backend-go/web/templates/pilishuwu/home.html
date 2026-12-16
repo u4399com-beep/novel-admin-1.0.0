@@ -2,6 +2,7 @@
 HomeCustomBlocks 契约：首页无分类板块，置于首个主体内容区（强推/热门榜 grid）之前。 */}}
 {{define "content"}}
 <div class="mx-auto w-full max-w-[980px] px-2 py-4">
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
   {{/* 后台自定义图文区块（小编精选等）：theme-extras HomeCustomBlocks 同构 */}}
   {{if .HomeBlocks}}<div class="w-full">{{/* Task 42-a: 原 max-w-6xl px-4 嵌套于 980 统一容器内失效且 px-4 内缩错位；改 w-full 与兄弟板块同宽 */}}
@@ -21,6 +22,7 @@ HomeCustomBlocks 契约：首页无分类板块，置于首个主体内容区（
       </div>
     </section>{{end}}
   </div>{{end}}
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
     {{/* 左主栏 */}}
@@ -172,4 +174,5 @@ HomeCustomBlocks 契约：首页无分类板块，置于首个主体内容区（
     </aside>
   </div>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

@@ -132,11 +132,11 @@ func cleanChapterContent(raw string) CleanResult {
 
 // ---- R197（关关 9.3.8B5 REA 移植）：章题清洗 ----
 // 关关 BaseConfig.ClearSuffix（图$|\[图\]$|t$|T$…）与 zybooklistgjz.txt
-//（最新章节TXT下载|全文阅读|…）的保守移植：只剥确定形态的噪声——
-// - 尾缀「[图]/【图】/(图)/（图）」（源站「本章有图」标记被抓进标题的常见形态）
-// - 中文字符后错位的单个 t/T（ClearSuffix 的 t$|T$ 分支；限定前导为汉字，
-//   「…Odyssey」类英文尾缀不误伤）
-// - SEO 注入短语（整词出现即剥；裸「最新章节」不剥，避免误伤极罕见合法章题）
+// （最新章节TXT下载|全文阅读|…）的保守移植：只剥确定形态的噪声——
+//   - 尾缀「[图]/【图】/(图)/（图）」（源站「本章有图」标记被抓进标题的常见形态）
+//   - 中文字符后错位的单个 t/T（ClearSuffix 的 t$|T$ 分支；限定前导为汉字，
+//     「…Odyssey」类英文尾缀不误伤）
+//   - SEO 注入短语（整词出现即剥；裸「最新章节」不剥，避免误伤极罕见合法章题）
 var (
 	chapterTitleSuffixRE = regexp.MustCompile(`(?:\[图\]|【图】|\(图\)|（图）)[\s　]*$`)
 	chapterTitleTypoTRE  = regexp.MustCompile(`(\p{Han})[tT][\s　]*$`)

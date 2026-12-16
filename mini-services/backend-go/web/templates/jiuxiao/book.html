@@ -6,6 +6,7 @@
   {{if .Novel.categoryName}}<a href="{{catURL .Novel.categoryId}}">{{.Novel.categoryName}}</a><span aria-hidden="true">/</span>{{end}}
   <span aria-current="page">{{.Novel.title}}</span>
 </nav>
+{{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
 <div class="jx-hero">
   <a class="jx-hero-cover {{gcls .Novel.cover}}" href="{{bookURL .Novel.id}}" aria-label="{{.Novel.title}}封面">{{if isLocalCover .Novel.cover}}<img src="{{.Novel.cover}}" alt="{{.Novel.title}}封面">{{else}}{{title0 .Novel.title}}{{end}}</a>
@@ -70,4 +71,5 @@
   </div>
 </section>
 {{end}}
+{{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

@@ -11,6 +11,7 @@
     <span class="text-[#cbd5e1]">/</span>
     <span class="max-w-[240px] truncate text-[#94a3b8]">{{.Chapter.title}}</span>
   </nav>
+  {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
 
   {{/* 阅读器头部卡：书名 + 字号/行距滑杆 + 背景/字体/字色 */}}
   <section id="hj-reader-head" class="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border p-4 shadow-[0_1px_3px_rgba(37,99,235,0.06)] transition-colors" style="background:#f8fafc;border-color:#d8e3f0">
@@ -67,9 +68,10 @@
     <div id="fb-chapter-content" class="break-words" style="font-size:18px;line-height:1.8;color:#1e293b"
       data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" data-chapter-id="{{.Chapter.id}}"
       {{if .Prev}}data-prev-id="{{.Prev.id}}"{{end}} {{if .Next}}data-next-id="{{.Next.id}}"{{end}}>
-      {{range .Paragraphs}}<p class="mx-auto mb-[1.5em] max-w-[800px] text-justify tracking-[0.2em] indent-[2em]">{{.}}</p>{{else}}<p class="mx-auto max-w-[800px] text-[#94a3b8]">本章内容为空</p>{{end}}
+      {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="mx-auto mb-[1.5em] max-w-[800px] text-justify tracking-[0.2em] indent-[2em]">{{.}}</p>{{end}}{{else}}<p class="mx-auto max-w-[800px] text-[#94a3b8]">本章内容为空</p>{{end}}
     </div>
   </article>
+  {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
   {{/* 三段式章节导航：上一章 | 目录 | 下一章 */}}
   <nav aria-label="章节导航" class="mx-auto flex max-w-[800px] flex-wrap items-center justify-between gap-3">

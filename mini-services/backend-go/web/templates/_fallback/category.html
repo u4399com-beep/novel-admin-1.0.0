@@ -3,6 +3,7 @@
   <h2 class="fb-h2">{{.Category.name}} · 分类列表</h2>
   <div class="fb-stats"><span>共 <b>{{len .Novels}}</b> 本</span></div>
 </div>
+{{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 
 {{/* 分类页图文推荐区块（无分页契约：列表全量渲染） */}}
 {{if .FeaturedBlock}}

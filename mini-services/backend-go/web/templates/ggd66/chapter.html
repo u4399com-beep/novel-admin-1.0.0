@@ -11,6 +11,7 @@
     <li class="flex items-center gap-1"><span class="px-0.5 text-[#666]">»</span><a href="{{bookURL .Novel.id}}" class="cursor-pointer text-[#00886d] transition-colors duration-200 hover:text-[#f50]">{{.Novel.title}}</a></li>
     <li class="flex items-center gap-1"><span class="px-0.5 text-[#666]">»</span><span class="max-w-[260px] truncate">{{.Chapter.title}}</span></li>
   </ol>
+  {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
 
   {{/* 阅读卡（米黄底 #FBF4EC，夜间由 app.js 换肤） */}}
   <article class="rounded-[4px] border border-[#ccc] bg-[#FBF4EC] p-3 transition-colors">
@@ -32,8 +33,9 @@
 
     {{/* 正文 */}}
     <div id="fb-chapter-content" data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" class="break-words border-t border-[#ccc] px-3 py-2 tracking-[0.1em]"{{if .Prev}} data-prev-url="{{chapterURL .Prev.id}}"{{end}}{{if .Next}} data-next-url="{{chapterURL .Next.id}}"{{end}}>
-      {{range .Paragraphs}}<p class="my-[10px]">{{.}}</p>{{else}}<p class="my-[10px] text-[#999]">本章内容为空</p>{{end}}
+      {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="my-[10px]">{{.}}</p>{{end}}{{else}}<p class="my-[10px] text-[#999]">本章内容为空</p>{{end}}
     </div>
+    {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
     {{/* 翻页导航：上一章 / 书页目录 / 下一章（移动端换行堆叠） */}}
     <div class="flex flex-wrap justify-center gap-2 px-2 pt-3 pb-1">

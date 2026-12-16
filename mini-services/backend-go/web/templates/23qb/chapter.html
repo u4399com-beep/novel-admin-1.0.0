@@ -22,6 +22,7 @@
       <span>/</span>
       <span class="truncate">正文</span>
     </nav>
+    {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
     <h1 class="mt-4 text-[30px] font-extrabold leading-tight text-[#282828] md:text-[44px]">{{.Chapter.title}}</h1>
     <p class="mt-2 text-sm text-black/45">{{.Novel.title}}{{if .Chapter.wordCount}} · {{wcFmt .Chapter.wordCount}}{{end}}{{/* Task 28-c: 骨架章节 wordCount=0 不显示「0字」 */}}</p>
 
@@ -39,10 +40,11 @@
     {{/* 正文 */}}
     <article class="mt-6 border-t border-[#f5f5f5] pt-8">
       <div id="fb-chapter-content" data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}"{{if .Prev}} data-prev-url="{{chapterURL .Prev.id}}"{{end}}{{if .Next}} data-next-url="{{chapterURL .Next.id}}"{{end}}>
-        {{range .Paragraphs}}<p class="mb-[0.825rem] break-words">{{.}}</p>{{else}}<p class="py-10 text-sm text-black/45">本章内容为空，请返回目录选择其他章节。</p>{{end}}
+        {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="mb-[0.825rem] break-words">{{.}}</p>{{end}}{{else}}<p class="py-10 text-sm text-black/45">本章内容为空，请返回目录选择其他章节。</p>{{end}}
       </div>
     </article>
   </section>
+  {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
   {{/* 底部翻页条：限宽 768px、高 70px 四段药丸 */}}
   <div class="mx-auto mt-10 max-w-[768px]">

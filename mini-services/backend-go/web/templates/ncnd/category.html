@@ -6,6 +6,7 @@ book-list-1 封面卡）③两栏区（左 .Novels 全量最近更新列表 + �
   <nav class="nc-catbar" aria-label="分类切换">
     {{range .Nav}}{{if eq .id $.Category.id}}<span data-active="true">{{.name}}</span>{{else}}<a href="{{catURL .id}}">{{.name}}</a>{{end}}{{end}}
   </nav>
+  {{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 
   {{/* ② 精选强推 */}}
   {{if .FeaturedBlock}}

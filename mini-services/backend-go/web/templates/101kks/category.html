@@ -24,6 +24,7 @@
       <span class="ml-auto text-xs text-[#888]">{{.Category.name}} · 共 {{len .Novels}} 部</span>
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 
   {{/* 图文推荐（theme-extras 中性样式：精选优先横向大图卡 ×3） */}}
   {{if .FeaturedBlock}}

@@ -2,6 +2,7 @@
 Go 契约 .Chapters 为最早 12 章预览，标题按数据语义标注为「章节预览」；书架/推荐由 23qb.js 提供。 */}}
 {{define "content"}}
 <div class="mx-auto w-full max-w-[1150px] space-y-6 px-4 py-6 md:max-w-[1240px] md:px-6 lg:max-w-[1520px] xl:max-w-[1740px]">
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
   {{/* 信息白盒：信息在左、封面在右 */}}
   <section class="rounded-[18px] bg-white p-6 shadow-[0_7px_21px_rgba(149,157,165,.22)] md:p-8">
@@ -92,5 +93,6 @@ Go 契约 .Chapters 为最早 12 章预览，标题按数据语义标注为「�
       </a>{{end}}
     </div>
   </section>{{end}}
+  {{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

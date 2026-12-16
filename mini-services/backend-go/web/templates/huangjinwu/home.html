@@ -5,6 +5,7 @@
 「最新电子书」胶囊池 React 为 latest+featured+hot+clicks 去重 24 → Go 以 .Latest[14] 全量承接。 */}}
 {{define "content"}}
 <div class="mx-auto max-w-[1180px] space-y-10 px-4 py-8">
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
   {{/* 热门推荐 3×2 文字卡 */}}
   <section>
@@ -27,6 +28,7 @@
       {{end}}{{else}}<p class="col-span-full rounded-[10px] border border-dashed border-[#dbe4f0] bg-white/70 p-12 text-center text-[14px] text-[#94a3b8]">暂无推荐小说</p>{{end}}
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   {{/* 后台自定义图文区块（小编精选等）—— theme-extras 中性样式，契约位：分类排行榜上方 */}}
   {{if .HomeBlocks}}
@@ -101,6 +103,7 @@
     </div>
   </section>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}
 
 {{/* ranking-module 行列表（源站 .ranking-item 同构）：编号徽章行，前三名蓝系渐深。 */}}

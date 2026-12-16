@@ -3,6 +3,7 @@
 <div class="wa-panel">
   <h2 class="wa-panel-h">{{.Category.name}} · 分类列表<span class="wa-more">共 {{len .Novels}} 本</span></h2>
 </div>
+{{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 
 {{/* 分类页图文推荐区块（无分页契约：列表全量渲染） */}}
 {{if .FeaturedBlock}}

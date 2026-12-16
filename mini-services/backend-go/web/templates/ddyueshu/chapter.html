@@ -13,6 +13,7 @@
     <span class="flex-none text-[#b3b3b3]">&gt;</span>
     <span class="truncate text-[#667788]">{{.Chapter.title}}</span>
   </div>
+  {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
 
   {{/* 正文盒 */}}
   <article id="dd-paper" class="dd-box dd-box-strong mt-2 transition-colors" style="background:#f7f3e6">
@@ -79,8 +80,9 @@
       data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" data-chapter-id="{{.Chapter.id}}"
       {{if .Prev}}data-prev-id="{{.Prev.id}}"{{end}} {{if .Next}}data-next-id="{{.Next.id}}"{{end}}
       style="font-size:20px;line-height:1.8;color:#444444">
-      {{range .Paragraphs}}<p>{{.}}</p>{{else}}<p class="dd-hottext text-center">本章内容为空，请返回目录选择其他章节。</p>{{end}}
+      {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p>{{.}}</p>{{end}}{{else}}<p class="dd-hottext text-center">本章内容为空，请返回目录选择其他章节。</p>{{end}}
     </div>
+    {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
 
     {{/* 章尾导航 */}}
     <footer class="mx-3 border-t border-dashed border-[#a6d3e8]">

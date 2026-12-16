@@ -8,6 +8,7 @@
   <nav class="nc-crumb" aria-label="面包屑">
     <a href="/">首页</a> &gt; <a href="{{catURL .Novel.categoryId}}">{{.Novel.categoryName}}</a> &gt; {{.Novel.title}}最新章节列表
   </nav>
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
   {{/* 信息区 */}}
   <section class="nc-panel">
@@ -89,5 +90,6 @@
       {{end}}
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

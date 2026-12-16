@@ -13,6 +13,7 @@
     <span class="text-[#cbd5e1]">/</span>
     <span class="max-w-[240px] truncate text-[#94a3b8]">{{.Novel.title}}</span>
   </nav>
+  {{with index $ "Ads"}}{{with index . "book_top"}}{{.}}{{end}}{{end}}
 
   {{/* 头部卡：封面 180×250 左置 */}}
   <section class="flex flex-col gap-6 rounded-[10px] border border-[#e6edf7] bg-white p-6 shadow-[0_1px_3px_rgba(37,99,235,0.06)] sm:flex-row">
@@ -105,5 +106,6 @@
     </div>
   </section>
   {{end}}
+  {{with index $ "Ads"}}{{with index . "book_bottom"}}{{.}}{{end}}{{end}}
 </div>
 {{end}}

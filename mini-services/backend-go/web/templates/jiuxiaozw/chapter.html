@@ -15,6 +15,7 @@ reader-pages-root 变量系统（米色纸 #dbc49e/墨 #382b19/面板 #faf3e5）
         <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon site-theme-moon" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg>
       </button>
     </header>
+    {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
     <button class="reader-menu-access" aria-expanded="false">{{T $.Lang "阅读菜单"}}</button>
     <div class="reader-page-window" tabindex="0" aria-label="{{T $.Lang "滑动或点击翻页，点击中央打开菜单"}}">
       <div class="reader-page-preview" data-reader-preview hidden aria-hidden="true"></div>
@@ -22,7 +23,7 @@ reader-pages-root 变量系统（米色纸 #dbc49e/墨 #382b19/面板 #faf3e5）
         <div class="reader-text-window">
           <div class="reader-columns" style="font-family:&quot;PingFang SC&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Noto Sans SC&quot;, &quot;Microsoft YaHei&quot;, sans-serif;font-size:22px;line-height:1.4;transform:translateX(0px)">
             <h1>{{$c.title}}</h1>
-            {{range .Paragraphs}}<p class="reader-paragraph" tabindex="0"><span class="reader-paragraph-text">{{.}}</span></p>{{else}}<p class="reader-paragraph" tabindex="0"><span class="reader-paragraph-text">{{T $.Lang "本章内容为空，正文正在后台采集中，请稍后返回阅读。"}}</span></p>{{end}}
+            {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="reader-paragraph" tabindex="0"><span class="reader-paragraph-text">{{.}}</span></p>{{end}}{{else}}<p class="reader-paragraph" tabindex="0"><span class="reader-paragraph-text">{{T $.Lang "本章内容为空，正文正在后台采集中，请稍后返回阅读。"}}</span></p>{{end}}
           </div>
         </div>
         <button type="button" class="jxzw-tapzone jxzw-tap-left" aria-label="{{T $.Lang "上一页"}}" tabindex="-1"></button>
@@ -34,6 +35,7 @@ reader-pages-root 变量系统（米色纸 #dbc49e/墨 #382b19/面板 #faf3e5）
       </footer>
     </div>
   </section>
+  {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
   <aside class="reader-rail" data-reader-rail="true" aria-label="{{T $.Lang "阅读工具"}}">
     <a title="{{T $.Lang "书籍详情"}}" href="{{bookURL $n.id}}"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-info" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></a>
     <a title="{{T $.Lang "全部目录"}}" href="{{tocURL $n.id}}"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-list" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg></a>

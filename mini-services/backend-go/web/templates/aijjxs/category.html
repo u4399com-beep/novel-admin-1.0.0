@@ -4,6 +4,7 @@
 {{define "content"}}
 <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
   <div class="min-w-0">
+    {{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
     <section class="aj-card overflow-hidden">
       <h1 class="border-b border-[#e5dccd] py-5 text-center text-[20px] font-bold text-[#134e4a]">{{.Category.name}}小说电子书下载</h1>
       {{/* 筛选条：胶囊按钮组（客户端排序/过滤） */}}

@@ -4,6 +4,7 @@
   <a href="/">首页</a><span aria-hidden="true">/</span>
   <span aria-current="page">{{.Category.name}}</span>
 </nav>
+{{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 <section class="jx-sec">
   <div class="jx-sec-h"><h2>{{.Category.name}}</h2><span class="jx-more">共 {{len .Novels}} 本</span></div>
 </section>

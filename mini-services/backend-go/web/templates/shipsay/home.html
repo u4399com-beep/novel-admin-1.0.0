@@ -11,6 +11,7 @@
       <span class="min-w-0 truncate">{{.Site.notice}}</span>
     </div>
     {{end}}
+    {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
     {{/* 区块一：精选推荐 700 + 右侧热门 250 */}}
     <div class="flex items-start gap-[10px]">
@@ -67,6 +68,7 @@
         </div>
       </aside>
     </div>
+    {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
     {{/* 区块一.5：后台自定义图文区块（小编精选等）——契约位：分类小版块上方 */}}
     {{range .HomeBlocks}}
@@ -168,4 +170,5 @@
     </section>
   </div>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}

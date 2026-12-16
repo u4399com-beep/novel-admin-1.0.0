@@ -52,12 +52,14 @@
           {{if .Chapter.wordCount}}<span>{{wcFmt .Chapter.wordCount}}</span>{{end}}{{/* Task 28-c: 骨架章节不显示「0字」 */}}
           <span class="max-[639px]:hidden">键盘 ← → 翻章 · 回车回目录</span>
         </div>
+        {{with index $ "Ads"}}{{with index . "chapter_top"}}{{.}}{{end}}{{end}}
         <article id="fb-chapter-content" class="mt-5 space-y-1 text-justify"
           data-novel-id="{{.Novel.id}}" data-chapter-idx="{{.Chapter.idx}}" data-chapter-title="{{.Chapter.title}}" data-chapter-id="{{.Chapter.id}}"
           {{if .Prev}}data-prev-id="{{.Prev.id}}"{{end}} {{if .Next}}data-next-id="{{.Next.id}}"{{end}}
           style="font-size:18px;line-height:1.8;color:#262626">
-          {{range .Paragraphs}}<p class="break-words indent-[2em]">{{.}}</p>{{else}}<p class="py-8 text-center opacity-60">本章内容为空，请返回目录选择其他章节。</p>{{end}}
+          {{range .Paragraphs}}{{if isAdHTML .}}{{.}}{{else}}<p class="break-words indent-[2em]">{{.}}</p>{{end}}{{else}}<p class="py-8 text-center opacity-60">本章内容为空，请返回目录选择其他章节。</p>{{end}}
         </article>
+        {{with index $ "Ads"}}{{with index . "chapter_bottom"}}{{.}}{{end}}{{end}}
       </div>
     </section>
 

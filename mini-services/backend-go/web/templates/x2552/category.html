@@ -9,6 +9,7 @@
       <span class="inline-block size-[9px] border border-[#E88B00] bg-gradient-to-b from-[#FFB34D] to-[#FF6F08]" aria-hidden="true"></span>
       {{.Category.name}} - 文章列表
     </h2>
+    {{with index $ "Ads"}}{{with index . "list_top"}}{{.}}{{end}}{{end}}
 
     {{/* 图文推荐 / 热门书籍区块（theme-extras 中性样式；无数据时整块不渲染） */}}
     <div class="mt-1">

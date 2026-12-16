@@ -3,6 +3,7 @@ HomeBlocks 契约位：首页无独立分类板块，置于首个主体内容区
 React board=hot??rankings.clicks → Go 以 .RankClicks 承载；最近更新 .Latest[14] 全量渲染（<35）。 */}}
 {{define "content"}}
 <div class="pb-1">
+  {{with index $ "Ads"}}{{with index . "home_top"}}{{.}}{{end}}{{end}}
 
   {{/* 后台自定义图文区块（小编精选等）—— theme-extras 中性样式 */}}
   {{if .HomeBlocks}}<div class="mt-2">
@@ -23,6 +24,7 @@ React board=hot??rankings.clicks → Go 以 .RankClicks 承载；最近更新 .L
       </section>{{end}}
     </div>
   </div>{{end}}
+  {{with index $ "Ads"}}{{with index . "home_mid"}}{{.}}{{end}}{{end}}
 
   {{/* 排行榜封面横条（263px，横向滚动，每格 135px） */}}
   <div class="mt-2">
@@ -136,4 +138,5 @@ React board=hot??rankings.clicks → Go 以 .RankClicks 承载；最近更新 .L
     </div>
   </div>
 </div>
+{{with index $ "Ads"}}{{with index . "home_bottom"}}{{.}}{{end}}{{end}}
 {{end}}
